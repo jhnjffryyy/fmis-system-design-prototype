@@ -62,7 +62,7 @@ button,input,select{ font:inherit; }
 .names{ min-width:0; }
 .names .sys{
   font-weight:600; font-size:.95rem; line-height:1.2;
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
 }
 .names .org{ font-size:.78rem; color:rgba(255,255,255,.72); white-space:nowrap; }
 .top-right{ margin-left:auto; display:flex; align-items:center; gap:var(--s-2); }
