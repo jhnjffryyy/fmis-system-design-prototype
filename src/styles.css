@@ -472,6 +472,28 @@ table.f7-table tr:hover{ background:#F8FAFD; }
 .rules-box{ font-size:.875rem; margin-bottom:var(--s-3); color:var(--ink-2); background:var(--ice); border-color:var(--line); }
 .rules-box ol{ margin:6px 0 0; padding-left:18px; }
 .rules-box b{ color:var(--ink); }
+.section-label{ margin:0 0 var(--s-2); font-size:.875rem; color:var(--ink); font-weight:600; }
+.rule-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s-3); margin-bottom:var(--s-3); }
+.rule-card{ font-size:.875rem; color:var(--ink-2); border-top:4px solid var(--line-2); min-width:0; }
+.rule-card.sell{ border-top-color:var(--sell); }
+.rule-card.wait{ border-top-color:var(--wait); }
+.rule-card.hold{ border-top-color:var(--hold); }
+.rule-card.active{ box-shadow:0 0 0 2px var(--line-2); }
+.rule-card.sell.active{ box-shadow:0 0 0 2px var(--sell); }
+.rule-card.wait.active{ box-shadow:0 0 0 2px var(--wait); }
+.rule-card.hold.active{ box-shadow:0 0 0 2px var(--hold); }
+.rule-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--s-2); margin-bottom:var(--s-2); min-height:24px; }
+.rule-name{ font-weight:700; font-size:1rem; }
+.rule-card.sell .rule-name{ color:var(--sell); }
+.rule-card.wait .rule-name{ color:var(--wait-text); }
+.rule-card.hold .rule-name{ color:var(--hold); }
+.rule-row{ margin-top:var(--s-2); line-height:1.5; }
+.rule-row b{ color:var(--ink); }
+.rule-row.basis{ padding-top:var(--s-2); border-top:1px solid var(--line); font-style:italic; }
+.rule-row.basis b{ font-style:normal; }
+.settings-basis{ margin:6px 0 0; padding-left:18px; }
+.settings-basis li{ margin-top:4px; line-height:1.5; }
+.settings-basis .cite{ font-style:italic; white-space:nowrap; }
 .outside{ margin-bottom:var(--s-3); margin-top:0; }
 .outside b{ color:var(--ink); }
 .disclaimer{ font-size:.8rem; color:var(--ink-2); font-style:italic; }
@@ -573,6 +595,7 @@ table.f7-table tr.hl td{ background:var(--ice); }
   .shell-body{ grid-template-columns:minmax(0,1fr); }
   .page{ padding:var(--s-4); }
   .f8-cols{ grid-template-columns:minmax(0,1fr); }
+  .rule-grid{ grid-template-columns:minmax(0,1fr); }
   .f7-side{ grid-template-columns:minmax(0,1fr); }
   .f7-rs{ grid-template-columns:repeat(3,minmax(0,1fr)); }
   .page .btn{ width:100%; }

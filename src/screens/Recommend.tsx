@@ -1,7 +1,7 @@
 import { useStore, useAnalysis } from '../store'
 import { DRIVERS, OUTSIDE_FACTORS, DISCLAIMER } from '../data/drivers'
 import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState } from '../components/Shell'
-import { RULES } from '../lib/recommend'
+import { RULES, SETTINGS_BASIS, ruleFor } from '../lib/recommend'
 import { fmt3 } from '../lib/format'
 import { LONG_WINDOW } from '../config'
 import type { Route } from '../router'
@@ -53,17 +53,6 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
         })}
       </div>
 
-      <div className="card rules-box">
-        <b>The three rules:</b>
-        <ol>
-          {RULES.map((r) => (
-            <li key={r.name}>
-              <b>{r.name}:</b> {r.text}
-            </li>
-          ))}
-        </ol>
-      </div>
-
       <div className="f8-cols">
         <div className="card">
           <h5>Why</h5>
@@ -75,6 +64,9 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
           </div>
           <div className="means">
             <b>What this means:</b> {rec.means}
+          </div>
+          <div className="means">
+            <b>Basis:</b> {ruleFor(rec.decision).basis}
           </div>
         </div>
         <div className="card">
@@ -88,6 +80,42 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
             ))}
           </ol>
         </div>
+      </div>
+
+      <h5 className="section-label">The three rules and their basis</h5>
+      <div className="rule-grid">
+        {RULES.map((r) => {
+          const c = r.decision === 'SELL' ? 'sell' : r.decision === 'HOLD' ? 'hold' : 'wait'
+          const active = r.decision === rec.decision
+          return (
+            <div key={r.name} className={`card rule-card ${c}${active ? ' active' : ''}`}>
+              <div className="rule-head">
+                <span className="rule-name">{r.name}</span>
+                {active && <span className={`tag ${c}`}>Current result</span>}
+              </div>
+              <div className="rule-row">
+                <b>When:</b> {r.text.charAt(0).toUpperCase() + r.text.slice(1)}
+              </div>
+              <div className="rule-row">
+                <b>Why:</b> {r.why}
+              </div>
+              <div className="rule-row basis">
+                <b>Basis:</b> {r.basis}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="card rules-box">
+        <b>Basis of the settings</b>
+        <ul className="settings-basis">
+          {SETTINGS_BASIS.map((s) => (
+            <li key={s.name}>
+              <b>{s.name}:</b> {s.text} <span className="cite">Basis: {s.basis}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="note-row outside">

@@ -4,6 +4,7 @@ import { fmtDate, fmtMonth, fmtPrice, fmtPct, fmtPctAbs } from '../lib/format'
 import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState } from '../components/Shell'
 import { SHORT_WINDOW, LONG_WINDOW, FORECAST_HORIZON } from '../config'
 import { LineChart } from '../components/LineChart'
+import { ruleFor } from '../lib/recommend'
 import { decisionTag, ChangeValue } from './Dashboard'
 import type { Route } from '../router'
 
@@ -169,6 +170,12 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
               latest price
             </div>
             <div className="means">{rec.means}</div>
+            <div className="means">
+              <b>Why this rule:</b> {ruleFor(rec.decision).why}
+            </div>
+            <div className="means">
+              <b>Basis:</b> {ruleFor(rec.decision).basis}
+            </div>
             <div className="means">
               {a.mae != null && a.maxError != null && a.mape != null
                 ? `Accuracy check: average difference ${fmtPrice(a.mae)}, largest difference ${fmtPrice(a.maxError)}, MAPE ${fmtPctAbs(a.mape)}`
