@@ -509,6 +509,11 @@ table.f7-table tr:hover{ background:#F8FAFD; }
 .report-stats b{ color:var(--brand-dk); font-variant-numeric:tabular-nums; }
 .report-stats b.sell{ color:var(--sell); }
 .report .dash-row .chart .chart-title{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+@media screen{
+  /* let the report chart fill the card when the recommendation card is taller */
+  .report .dash-row .chart{ display:flex; flex-direction:column; }
+  .report .dash-row .chart .line-chart{ flex:1 1 auto; }
+}
 .tagrow{ display:flex; gap:var(--s-2); align-items:center; flex-wrap:wrap; margin-bottom:var(--s-2); }
 .report .dash-row .rec .opts{ margin:var(--s-3) 0 0; }
 .report .dash-row .rec .opts .seg{ font-size:.72rem; padding:8px 4px; min-height:36px; font-weight:600; }

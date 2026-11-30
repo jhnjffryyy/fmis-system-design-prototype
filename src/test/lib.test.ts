@@ -435,11 +435,11 @@ describe('rule basis', () => {
     expect(RULES.map((r) => r.decision)).toEqual(['SELL', 'WAIT AND WATCH', 'HOLD'])
     for (const r of RULES) {
       expect(r.why.length).toBeGreaterThan(40)
-      expect(r.basis).toMatch(/\d{4}/)
+      expect(r.basis).toMatch(/\[\d+\]/)
     }
-    expect(ruleFor('SELL').basis).toContain('Brock, Lakonishok and LeBaron, 1992')
-    expect(ruleFor('HOLD').basis).toContain('Fang and Xu, 2003')
-    expect(ruleFor('WAIT AND WATCH').basis).toContain('Lento and Gradojevic, 2007')
+    expect(ruleFor('SELL').basis).toBe('Brock, Lakonishok and LeBaron [18]; Murphy [22]; Fang and Xu [27]')
+    expect(ruleFor('HOLD').basis).toBe(ruleFor('SELL').basis)
+    expect(ruleFor('WAIT AND WATCH').basis).toBe('Brock, Lakonishok and LeBaron [18]; Lento and Gradojevic [28]')
   })
 
   it('settings basis covers the windows, the band and the forecast check', () => {
@@ -448,7 +448,11 @@ describe('rule basis', () => {
       '1 percent band',
       '20 day forecast check',
     ])
-    expect(SETTINGS_BASIS[0].basis).toContain('Alvior, 2021')
+    expect(SETTINGS_BASIS.map((s) => s.basis)).toEqual([
+      'Murphy [22]; Alvior [29]',
+      'Brock, Lakonishok and LeBaron [18]; Lee Yong Ming and Jais [23]; Alesmaiel, Fifield and Hof [24]',
+      'Fang and Xu [27]; Lento and Gradojevic [28]',
+    ])
   })
 
   it('no rule text uses parentheses or em dashes', () => {
