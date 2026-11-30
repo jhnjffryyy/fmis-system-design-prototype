@@ -26,23 +26,63 @@ export interface Recommendation {
 const p3 = fmt3
 const BAND_PCT = `${Math.round(BAND * 100)} percent`
 
-export const RULES = [
+export interface Rule {
+  decision: Decision
+  name: string
+  /** when the rule applies */
+  text: string
+  /** why this pattern leads to this decision */
+  why: string
+  /** studies the rule is based on, author and year */
+  basis: string
+}
+
+const MA_STUDIES = 'Brock, Lakonishok and LeBaron, 1992; Murphy, 1999'
+
+export const RULES: Rule[] = [
   {
-    decision: 'SELL' as Decision,
+    decision: 'SELL',
     name: 'Sell',
     text: `the ${SHORT_WINDOW} day average is more than ${BAND_PCT} below the ${LONG_WINDOW} day average, and the forecast is lower than the latest price.`,
+    why: `The last week of prices is clearly lower than the past month, which crossover studies read as the start of a downtrend. The forecast also points lower, so both signals agree the price is falling. Selling now helps avoid a bigger loss.`,
+    basis: `${MA_STUDIES}; Fang and Xu, 2003`,
   },
   {
-    decision: 'WAIT AND WATCH' as Decision,
+    decision: 'WAIT AND WATCH',
     name: 'Wait and watch',
     text: `the ${SHORT_WINDOW} day average is within ${BAND_PCT} of the ${LONG_WINDOW} day average, or the two signals point in different directions.`,
+    why: `A gap smaller than ${BAND_PCT} is too small to trust because it can flip back in a day or two and give a false signal. When the averages and the forecast disagree, neither one is strong enough alone. The system waits until both point the same way.`,
+    basis: 'Brock, Lakonishok and LeBaron, 1992; Lento and Gradojevic, 2007',
   },
   {
-    decision: 'HOLD' as Decision,
+    decision: 'HOLD',
     name: 'Hold',
     text: `the ${SHORT_WINDOW} day average is more than ${BAND_PCT} above the ${LONG_WINDOW} day average, and the forecast is higher than the latest price.`,
+    why: `The last week of prices is clearly higher than the past month, which crossover studies read as an uptrend. The forecast also points higher, so both signals agree the price is rising. Keeping the shares lets the investor gain from the rise.`,
+    basis: `${MA_STUDIES}; Fang and Xu, 2003`,
   },
 ]
+
+/** basis of the fixed settings behind the rules */
+export const SETTINGS_BASIS = [
+  {
+    name: `${SHORT_WINDOW} and ${LONG_WINDOW} day averages`,
+    text: `${SHORT_WINDOW} trading days is one week and ${LONG_WINDOW} is about one trading month. This short pair is commonly used for short term trading, and retail investors most often use a 21 day average to decide when to enter and exit a trade.`,
+    basis: 'Murphy, 1999; Alvior, 2021',
+  },
+  {
+    name: `${BAND_PCT} band`,
+    text: `A signal only counts when the ${SHORT_WINDOW} day average is more than ${BAND_PCT} away from the ${LONG_WINDOW} day average. This filters out small gaps that keep flipping and give false signals.`,
+    basis: 'Brock, Lakonishok and LeBaron, 1992',
+  },
+  {
+    name: `${FORECAST_HORIZON} day forecast check`,
+    text: `The trend line forecast is used as a second signal. Studies found that combining moving average rules with a forecast or with other signals works better than one signal alone.`,
+    basis: 'Fang and Xu, 2003; Lento and Gradojevic, 2007',
+  },
+]
+
+export const ruleFor = (d: Decision): Rule => RULES.find((r) => r.decision === d)!
 
 const LABEL: Record<Signal, string> = {
   up: 'Points up',
