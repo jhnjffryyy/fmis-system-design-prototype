@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseCsv } from '../lib/csv'
 import { checkFile, checkFileSize } from '../lib/checks'
 import { analyze } from '../lib/analysis'
-import { recommend } from '../lib/recommend'
+import { recommend, RULES, SETTINGS_BASIS, ruleFor } from '../lib/recommend'
 import { fmtPct, fmtPctAbs, fmt3 } from '../lib/format'
 import { nearestEarlierIso, pageCount } from '../lib/paginate'
 import { limitations } from '../data/drivers'
@@ -428,5 +428,31 @@ describe('new Phase 3 helpers', () => {
     expect(lines[6]).toBe(
       'The system cannot confirm that prices match the source unless they are compared with it.',
     )
+  })
+})
+describe('rule basis', () => {
+  it('every rule has a reason and a basis, in Sell, Wait and watch, Hold order', () => {
+    expect(RULES.map((r) => r.decision)).toEqual(['SELL', 'WAIT AND WATCH', 'HOLD'])
+    for (const r of RULES) {
+      expect(r.why.length).toBeGreaterThan(40)
+      expect(r.basis).toMatch(/\d{4}/)
+    }
+    expect(ruleFor('SELL').basis).toContain('Brock, Lakonishok and LeBaron, 1992')
+    expect(ruleFor('HOLD').basis).toContain('Fang and Xu, 2003')
+    expect(ruleFor('WAIT AND WATCH').basis).toContain('Lento and Gradojevic, 2007')
+  })
+
+  it('settings basis covers the windows, the band and the forecast check', () => {
+    expect(SETTINGS_BASIS.map((s) => s.name)).toEqual([
+      '5 and 20 day averages',
+      '1 percent band',
+      '20 day forecast check',
+    ])
+    expect(SETTINGS_BASIS[0].basis).toContain('Alvior, 2021')
+  })
+
+  it('no rule text uses parentheses or em dashes', () => {
+    const all = [...RULES.flatMap((r) => [r.text, r.why, r.basis]), ...SETTINGS_BASIS.flatMap((s) => [s.text, s.basis])]
+    for (const t of all) expect(t).not.toMatch(/[()—]/)
   })
 })
