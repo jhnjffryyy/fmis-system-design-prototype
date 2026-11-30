@@ -3,6 +3,7 @@ import { parseCsv } from '../lib/csv'
 import { checkFile, checkFileSize } from '../lib/checks'
 import { analyze } from '../lib/analysis'
 import { recommend, RULES, SETTINGS_BASIS, ruleFor } from '../lib/recommend'
+import { detectStock, stockLabel, cleanStock, hasDrivers } from '../lib/stocks'
 import { fmtPct, fmtPctAbs, fmt3 } from '../lib/format'
 import { nearestEarlierIso, pageCount } from '../lib/paginate'
 import { limitations } from '../data/drivers'
@@ -458,5 +459,42 @@ describe('rule basis', () => {
   it('no rule text uses parentheses or em dashes', () => {
     const all = [...RULES.flatMap((r) => [r.text, r.why, r.basis]), ...SETTINGS_BASIS.flatMap((s) => [s.text, s.basis])]
     for (const t of all) expect(t).not.toMatch(/[()—]/)
+  })
+})
+
+describe('stock code', () => {
+  it('reads the stock code from Investing.com style file names', () => {
+    expect(detectStock('JFC Historical Data.csv')).toBe('JFC')
+    expect(detectStock('JFC Stock Price History.csv')).toBe('JFC')
+    expect(detectStock('DITO_Historical_Data_5.csv')).toBe('DITO')
+    expect(detectStock('DITO Historical Data (4).csv')).toBe('DITO')
+    expect(detectStock('DITO-test-HOLD.csv')).toBe('DITO')
+    expect(detectStock('test-hold.csv')).toBe('')
+    expect(detectStock('prices.csv')).toBe('')
+  })
+
+  it('labels known and unknown stocks', () => {
+    expect(stockLabel('JFC', 'x.csv')).toBe('JFC, Jollibee Foods Corp.')
+    expect(stockLabel('DITO', 'x.csv')).toBe('DITO, DITO CME Holdings Corp.')
+    expect(stockLabel('ALI', 'x.csv')).toBe('ALI')
+    expect(stockLabel('', 'prices.csv')).toBe('from file prices.csv')
+    expect(cleanStock(' jfc-1 ')).toBe('JFC1')
+    expect(hasDrivers('DITO')).toBe(true)
+    expect(hasDrivers('JFC')).toBe(false)
+  })
+
+  it('reads prices of 1,000 and up written with a comma', () => {
+    const head = '"Date","Price","Open","High","Low","Vol.","Change %"'
+    const rows = Array.from({ length: 130 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 0, 1) + i * 86400000)
+      const mm = String(d.getUTCMonth() + 1).padStart(2, '0')
+      const dd = String(d.getUTCDate()).padStart(2, '0')
+      return `"${mm}/${dd}/2026","1,2${String(i % 100).padStart(2, '0')}.50","1,200.00","1,300.00","1,100.00","390.62K","0.10%"`
+    }).reverse()
+    const res = checkFile([head, ...rows].join('\n'))
+    expect(res.ok).toBe(true)
+    expect(res.rows[0].price).toBe(1200.5)
+    expect(res.rows[0].open).toBe(1200)
+    expect(res.rows[0].vol).toBeCloseTo(0.39062, 5)
   })
 })

@@ -1,7 +1,7 @@
 import { useStore, useAnalysis } from '../store'
 import type { Decision } from '../lib/recommend'
 import { fmtDate, fmtMonth, fmtPrice, fmtPct } from '../lib/format'
-import { Shell, ScreenTitle, SignalCheck, EmptyState } from '../components/Shell'
+import { Shell, ScreenTitle, SignalCheck, EmptyState, StockChip } from '../components/Shell'
 import { SHORT_WINDOW, LONG_WINDOW } from '../config'
 import { LineChart } from '../components/LineChart'
 import type { Route } from '../router'
@@ -57,6 +57,7 @@ export function Dashboard({ navigate }: { navigate: (r: Route) => void }) {
       onLogout={() => dispatch({ type: 'logout' })}
     >
       <ScreenTitle title="Dashboard">
+        <StockChip code={state.dataset!.stock} fileName={state.dataset!.fileName} />
         <span className="right">Last updated {fmtDate(a.latestIso)}</span>
       </ScreenTitle>
       <div className="card ticker">

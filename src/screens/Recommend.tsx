@@ -1,6 +1,7 @@
 import { useStore, useAnalysis } from '../store'
 import { DRIVERS, OUTSIDE_FACTORS, DISCLAIMER } from '../data/drivers'
-import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState } from '../components/Shell'
+import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState, StockChip } from '../components/Shell'
+import { hasDrivers, stockLabel, noDriversNote } from '../lib/stocks'
 import { RULES, SETTINGS_BASIS, ruleFor } from '../lib/recommend'
 import { fmt3 } from '../lib/format'
 import { LONG_WINDOW } from '../config'
@@ -23,6 +24,10 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
     )
   }
   const cls = rec.decision === 'SELL' ? 'sell' : rec.decision === 'HOLD' ? 'hold' : 'wait'
+  const drivers = hasDrivers(state.dataset.stock)
+  const noDrivers =
+    noDriversNote(stockLabel(state.dataset.stock, state.dataset.fileName)) +
+    ' The trend, forecast and recommendation use only the prices in the loaded file.'
 
   return (
     <Shell
@@ -33,6 +38,7 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
       <ScreenTitle title="Recommendation and Drivers">
         <Tag kind="greentag" text="Prescriptive" />
         <span className="q">What should we do?</span>
+        <StockChip code={state.dataset.stock} fileName={state.dataset.fileName} />
       </ScreenTitle>
 
       <div className={`card big-decision ${cls}`}>
@@ -71,14 +77,18 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
         </div>
         <div className="card">
           <h5>Drivers</h5>
-          <ol className="drivers ledger">
-            {DRIVERS.map((d, i) => (
-              <li key={d}>
-                <span className="idx">{i + 1}</span>
-                <span>{d}</span>
-              </li>
-            ))}
-          </ol>
+          {drivers ? (
+            <ol className="drivers ledger">
+              {DRIVERS.map((d, i) => (
+                <li key={d}>
+                  <span className="idx">{i + 1}</span>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="drivers-none">{noDrivers}</p>
+          )}
         </div>
       </div>
 
@@ -118,14 +128,14 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
         </ul>
       </div>
 
-      <div className="note-row outside">
+      {drivers && <div className="note-row outside">
         <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="9" />
           <path d="M12 11 v6 M12 7 v.5" />
         </svg>
         <span><b>Outside factors, notes only:</b>{OUTSIDE_FACTORS.slice('Outside factors, notes only:'.length)}</span>
-      </div>
+      </div>}
 
       <div className="row-between">
         <span className="disclaimer">{DISCLAIMER}</span>

@@ -113,7 +113,10 @@ export function LineChart({ series, ariaLabel, forecastFrom, markers, band, summ
     const X = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * (W - PAD.l - PAD.r)
     const Y = (v: number) => PAD.t + (1 - (v - v0) / (v1 - v0)) * (H - PAD.t - PAD.b)
     // about one y tick per 50px of plot height
-    const ticks = niceTicks(v0, v1, Math.max(2, Math.round((H - PAD.t - PAD.b) / 50)))
+    // keep only ticks inside the plot, so no label is drawn above the top edge
+    const ticks = niceTicks(v0, v1, Math.max(2, Math.round((H - PAD.t - PAD.b) / 50))).filter(
+      (v) => v >= v0 - 1e-9 && v <= v1 + 1e-9,
+    )
     // about one x label per 120px, so full dates such as Apr 10, 2026 do not overlap
     const base = series[0].points
     const xi: number[] = []

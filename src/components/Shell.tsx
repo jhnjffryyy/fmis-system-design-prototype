@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { stockLabel } from '../lib/stocks'
 import type { Session } from '../store'
 import type { Route } from '../router'
 import logoUrl from '../assets/dito-logo.jpg'
@@ -206,6 +207,11 @@ export function ScreenTitle({ title, children }: {
       {children}
     </div>
   )
+}
+
+/** which stock the loaded file belongs to */
+export function StockChip({ code, fileName }: { code: string; fileName: string }) {
+  return <span className="stock-chip">Stock: {stockLabel(code, fileName)}</span>
 }
 
 export function Tag({ kind, text }: { kind: 'greentag' | 'sell' | 'wait' | 'hold' | 'demo'; text: string }) {

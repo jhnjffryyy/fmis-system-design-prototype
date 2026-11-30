@@ -78,3 +78,33 @@ All changes are grouped by requirement ID from the finalization spec.
 - New test files: `test-files/DITO-test-HOLD.csv` up to May 8, 2026, gives Hold; `test-files/DITO-test-SELL.csv` up to Sep 30, 2026, gives Sell. The bundled file up to Oct 21, 2026 gives Wait and watch.
 - Tests pin the paper values: 5 day 0.590, 20 day 0.582, band 0.576 to 0.587, forecast 0.473, MAPE 6.75 percent. 48 tests pass.
 - Paper figures saved in `docs/screenshots/paper/`.
+
+## Basis of the rules on screen, Nov 30, 2026
+
+- Recommendation and Drivers now shows the three rules as cards with When, Why and Basis, and marks the current result.
+- New "Basis of the settings" box explains the 5 and 20 day averages, the 1 percent band and the 20 day forecast check, with the studies behind each.
+- The Why card and the Report add the basis for the current result; the Report also gives the reason behind the rule.
+- `RULES` in `src/lib/recommend.ts` now holds `why` and `basis`; `SETTINGS_BASIS` and `ruleFor` are new. 51 tests pass.
+- Figures 13 to 16 retaken at full page height, so the Report and the new basis sections are not cut off.
+
+## Section X screenshots, Nov 30, 2026
+
+- All paper figures in `docs/screenshots/paper/` retaken from the current build. The Oct 21, May 8 and Sep 30 results come from uploading real Investing.com files through Data Import, so each screen shows the matching "Last updated" date.
+- Full page figures are captured at the normal 1440 by 900 window, so chart sizes match what a user sees.
+- Report: the price chart now fills its card instead of leaving blank space under the legend.
+- Charts: y axis labels outside the plot are no longer drawn, which fixes the cut off top label on the Report chart.
+
+## Citations match the paper's reference list, Nov 30, 2026
+
+- The basis lines on Recommendation and Drivers and on the Report now use the paper's reference numbers, for example Brock, Lakonishok and LeBaron [18] and Murphy [22], instead of author and year. The old "Murphy, 1999" pointed to a book that is not in the reference list; [22] is the StockCharts page that lists 5 to 20 days as a popular moving average pair.
+- The 1 percent band now also cites Lee Yong Ming and Jais [23] and Alesmaiel, Fifield and Hof [24].
+- Figures 13 to 16 retaken.
+
+## Other stocks in the same format, Nov 30, 2026
+
+- Data Import has a Stock code field, filled from the start of the file name, for example JFC from `JFC Historical Data.csv`. The code is saved with the dataset.
+- Dashboard, Trend and Forecast, and Recommendation and Drivers show "Stock: JFC, Jollibee Foods Corp."; the Report title uses the company name. Known names are in `src/lib/stocks.ts`.
+- The drivers are DITO CME's financial results, so for any other stock the Drivers card shows a note and the outside factors note is hidden.
+- Prices of 1,000 and up written with a comma, such as 1,234.00, are now read correctly.
+- Files saved before this change are treated as DITO.
+- 54 tests pass. Section X figures retaken, since the screens now show the stock.

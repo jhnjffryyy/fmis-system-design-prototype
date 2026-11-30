@@ -3,7 +3,7 @@ import { useStore, useAnalysis } from '../store'
 import { fmtDate, fmtPrice, fmtPct, fmtPctAbs, fmt3 } from '../lib/format'
 import { nearestEarlierIso, pageCount } from '../lib/paginate'
 import { SHORT_WINDOW, LONG_WINDOW, BAND, FIT_WINDOW, FORECAST_HORIZON } from '../config'
-import { Shell, ScreenTitle, Tag, EmptyState, SignalIcon } from '../components/Shell'
+import { Shell, ScreenTitle, Tag, EmptyState, SignalIcon, StockChip } from '../components/Shell'
 import type { Route } from '../router'
 
 const PRESETS = [
@@ -591,6 +591,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
       <ScreenTitle title="Trend and Forecast">
         <Tag kind="greentag" text="Predictive" />
         <span className="q">What will the price do?</span>
+        <StockChip code={state.dataset!.stock} fileName={state.dataset!.fileName} />
       </ScreenTitle>
 
       <div className="method mut" style={{ margin: '-8px 0 14px' }}>

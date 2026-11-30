@@ -2,6 +2,7 @@ import { useStore, useAnalysis } from '../store'
 import { DRIVERS, OUTSIDE_FACTORS, limitations } from '../data/drivers'
 import { fmtDate, fmtMonth, fmtPrice, fmtPct, fmtPctAbs } from '../lib/format'
 import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState } from '../components/Shell'
+import { hasDrivers, stockLabel, stockName, noDriversNote } from '../lib/stocks'
 import { SHORT_WINDOW, LONG_WINDOW, FORECAST_HORIZON } from '../config'
 import { LineChart } from '../components/LineChart'
 import { ruleFor } from '../lib/recommend'
@@ -32,6 +33,9 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
     )
   }
   const cls = rec.decision === 'SELL' ? 'sell' : rec.decision === 'HOLD' ? 'hold' : 'wait'
+  const drivers = hasDrivers(state.dataset.stock)
+  const noDrivers =
+    noDriversNote(stockLabel(state.dataset.stock, state.dataset.fileName))
 
   return (
     <Shell
@@ -40,7 +44,7 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
       onLogout={() => dispatch({ type: 'logout' })}
     >
       <ScreenTitle title="Stock Trend and Advisory Report">
-        <span className="q">DITO CME Holdings Corp.</span>
+        <span className="q">{stockName(state.dataset.stock, state.dataset.fileName)}</span>
         <span className="right">
           Data as of {fmtDate(a.latestIso)}{' '}
           <button className="btn primary" onClick={() => window.print()}>
@@ -202,24 +206,28 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
 
         <div className="card drivers-box">
           <h5>Drivers</h5>
-          <ol className="drivers ledger">
-            {DRIVERS.map((d, i) => (
-              <li key={d}>
-                <span className="idx">{i + 1}</span>
-                <span>{d}</span>
-              </li>
-            ))}
-          </ol>
+          {drivers ? (
+            <ol className="drivers ledger">
+              {DRIVERS.map((d, i) => (
+                <li key={d}>
+                  <span className="idx">{i + 1}</span>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="drivers-none">{noDrivers}</p>
+          )}
         </div>
 
-        <div className="note-row outside">
+        {drivers && <div className="note-row outside">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
             stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 11 v6 M12 7 v.5" />
           </svg>
           <span><b>Outside factors, notes only:</b>{OUTSIDE_FACTORS.slice('Outside factors, notes only:'.length)}</span>
-        </div>
+        </div>}
 
         <div className="card drivers-box">
           <h5>Notes and limitations</h5>

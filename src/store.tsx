@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { checkFile, type PricePoint } from './lib/checks'
 import { analyze, type Analysis } from './lib/analysis'
 import { recommend, type Recommendation } from './lib/recommend'
+import { detectStock } from './lib/stocks'
 import bundledCsv from './data/prices/DITO-Historical-Data.csv?raw'
 import demoErrorsCsv from './data/demo/DITO-demo-with-errors.csv?raw'
 
@@ -16,6 +17,8 @@ export interface Session {
 
 export interface Dataset {
   fileName: string
+  /** stock code such as DITO or JFC; empty when not known */
+  stock: string
   source: 'bundled' | 'uploaded'
   importedAt: string
   rows: PricePoint[]
@@ -38,6 +41,7 @@ function seedDataset(): Dataset {
   const res = checkFile(bundledCsv)
   return {
     fileName: 'DITO-Historical-Data.csv',
+    stock: 'DITO',
     source: 'bundled',
     importedAt: new Date().toISOString(),
     rows: res.rows,
@@ -64,6 +68,8 @@ function loadDataset(): Dataset {
       const d = JSON.parse(raw) as Dataset
       if (d && Array.isArray(d.rows) && d.rows.length) {
         d.rows = d.rows.map((r) => ({ ...r, t: Date.parse(`${r.iso}T00:00:00Z`) }))
+        // files saved before the stock code was added
+        if (typeof d.stock !== 'string') d.stock = detectStock(d.fileName) || 'DITO'
         return d
       }
     }

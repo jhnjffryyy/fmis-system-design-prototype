@@ -103,7 +103,8 @@ export function checkFile(text: string): CheckResult {
     const rawDate = (r[di] ?? '').trim()
 
     // price: empty / non-number -> empty; 0 -> zero; <0 -> below zero
-    const price = Number(rawPrice)
+    // Investing.com writes prices of 1,000 and up with a comma, such as 1,234.00
+    const price = Number(rawPrice.replace(/,/g, ''))
     if (rawPrice === '' || Number.isNaN(price)) {
       problems.push({ row: n, message: `Row ${n}: price is empty` })
     } else if (price === 0) {
@@ -160,17 +161,17 @@ export function checkFile(text: string): CheckResult {
     }
     let open: number | undefined
     if (oi >= 0 && r[oi]?.trim()) {
-      const num = parseFloat(r[oi].trim())
+      const num = parseFloat(r[oi].trim().replace(/,/g, ''))
       if (!Number.isNaN(num)) open = num
     }
     let high: number | undefined
     if (hi >= 0 && r[hi]?.trim()) {
-      const num = parseFloat(r[hi].trim())
+      const num = parseFloat(r[hi].trim().replace(/,/g, ''))
       if (!Number.isNaN(num)) high = num
     }
     let low: number | undefined
     if (li >= 0 && r[li]?.trim()) {
-      const num = parseFloat(r[li].trim())
+      const num = parseFloat(r[li].trim().replace(/,/g, ''))
       if (!Number.isNaN(num)) low = num
     }
     parsed.push({

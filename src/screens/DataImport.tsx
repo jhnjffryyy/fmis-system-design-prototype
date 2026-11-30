@@ -3,13 +3,14 @@ import { BUNDLED_CSV, DEMO_ERRORS_CSV, useStore } from '../store'
 import { checkFile, checkFileSize, type CheckResult } from '../lib/checks'
 import { fmtDate } from '../lib/format'
 import { MIN_RECORDS } from '../config'
+import { cleanStock, detectStock, stockLabel } from '../lib/stocks'
 import { Shell, ScreenTitle, Tag, CheckIcon, CrossIcon } from '../components/Shell'
 import type { Route } from '../router'
 
 type Phase =
-  | { kind: 'pick'; fileName: string | null; text: string | null; fileSize?: number; fileErr?: string }
+  | { kind: 'pick'; fileName: string | null; text: string | null; fileSize?: number; fileErr?: string; stock?: string }
   | { kind: 'failed'; fileName: string; result: CheckResult }
-  | { kind: 'passed'; fileName: string; result: CheckResult }
+  | { kind: 'passed'; fileName: string; stock: string; result: CheckResult }
 
 const CHECKS = [
   'No price is empty',
@@ -30,7 +31,7 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
   const readOnly = state.session.role === 'Controller'
   const ds = state.dataset
 
-  const runCheck = (fileName: string, text: string) => {
+  const runCheck = (fileName: string, text: string, stock: string) => {
     const result = checkFile(text)
     if (result.ok) {
       // accepted file becomes the active dataset right away
@@ -38,12 +39,13 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
         type: 'dataset',
         dataset: {
           fileName,
+          stock,
           source: fileName === 'DITO-Historical-Data.csv' ? 'bundled' : 'uploaded',
           importedAt: new Date().toISOString(),
           rows: result.rows,
         },
       })
-      setPhase({ kind: 'passed', fileName, result })
+      setPhase({ kind: 'passed', fileName, stock, result })
     } else {
       setPhase({ kind: 'failed', fileName, result })
     }
@@ -70,7 +72,13 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
     const rd = new FileReader()
     rd.onload = () => {
       setReading(false)
-      setPhase({ kind: 'pick', fileName: f.name, text: String(rd.result), fileSize: f.size })
+      setPhase({
+        kind: 'pick',
+        fileName: f.name,
+        text: String(rd.result),
+        fileSize: f.size,
+        stock: detectStock(f.name),
+      })
     }
     rd.onerror = () => {
       setReading(false)
@@ -86,12 +94,12 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
 
   const useDemo = (errors: boolean) => {
     runCheck(errors ? 'DITO-demo-with-errors.csv' : 'DITO-Historical-Data.csv',
-      errors ? DEMO_ERRORS_CSV : BUNDLED_CSV)
+      errors ? DEMO_ERRORS_CSV : BUNDLED_CSV, 'DITO')
   }
 
   const upload = () => {
     if (phase.kind !== 'pick' || !phase.text || !phase.fileName) return
-    runCheck(phase.fileName, phase.text)
+    runCheck(phase.fileName, phase.text, cleanStock(phase.stock ?? ''))
   }
 
   const reset = () => {
@@ -113,7 +121,7 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
             <div className="card checks-box">
               <b>Active dataset</b>
               <div className="sum">
-                {ds.fileName}, {ds.rows.length} records, {fmtDate(ds.rows[0].iso)} to{' '}
+                {ds.fileName}, stock {stockLabel(ds.stock, ds.fileName)}, {ds.rows.length} records, {fmtDate(ds.rows[0].iso)} to{' '}
                 {fmtDate(ds.rows[ds.rows.length - 1].iso)}
               </div>
             </div>
@@ -154,6 +162,25 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
           {reading && <div className="skeleton" role="status">Checking the file…</div>}
           {phase.text && phase.fileName && !reading && (
             <PreviewLine text={phase.text} />
+          )}
+          {phase.text && phase.fileName && !reading && (
+            <div className="stock-row">
+              <label htmlFor="stock">Stock code</label>
+              <input
+                id="stock"
+                className="in"
+                value={phase.stock ?? ''}
+                maxLength={8}
+                placeholder="e.g. DITO"
+                onChange={(e) => setPhase({ ...phase, stock: cleanStock(e.target.value) })}
+                disabled={readOnly}
+              />
+              <span className="mut">
+                {phase.stock
+                  ? 'Taken from the file name. Change it if it is wrong.'
+                  : 'Type the stock code of this file, such as DITO or JFC.'}
+              </span>
+            </div>
           )}
           <div className="card checks-box">
             <b>The system will check that:</b>
@@ -201,7 +228,7 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
             )}
             {ds && (
               <div className="sub" style={{ marginTop: '8px' }}>
-                The previous valid file stays in use: {ds.fileName}, {ds.rows.length} records
+                The previous valid file stays in use: {ds.fileName}, stock {stockLabel(ds.stock, ds.fileName)}, {ds.rows.length} records
                 to {fmtDate(ds.rows[ds.rows.length - 1].iso)}.
               </div>
             )}
@@ -228,6 +255,7 @@ export function DataImport({ navigate }: { navigate: (r: Route) => void }) {
                 </li>
               ))}
             </ul>
+            <div className="sum">Stock: {stockLabel(phase.stock, phase.fileName)}</div>
             <div className="sum">
               {phase.result.records} records, {fmtDate(phase.result.firstDate!)} to{' '}
               {fmtDate(phase.result.lastDate!)}, no missing values, no repeated dates

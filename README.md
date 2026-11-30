@@ -103,3 +103,15 @@ The real price file cut off at earlier dates, in `test-files/`:
 - `DITO-test-HOLD.csv`, up to May 8, 2026, 816 records: Hold
 - `DITO-test-SELL.csv`, up to Sep 30, 2026, 915 records: Sell
 - the bundled file, up to Oct 21, 2026, 930 records: Wait and watch
+
+## Other stocks
+
+Any daily price file exported from Investing.com in the same format can be
+uploaded through Data Import, for example JFC, Jollibee Foods Corp. The stock
+code is taken from the start of the file name, such as `JFC Historical Data.csv`,
+and can be changed on the Data Import screen before uploading. The screens show
+the stock as "Stock: JFC, Jollibee Foods Corp.", and the Report title uses the
+company name. Known names are in `src/lib/stocks.ts`; other codes are shown as
+the code only. The drivers are DITO CME's financial results, so for any other
+stock the Drivers card shows a note instead. Prices of 1,000 and up written with
+a comma are read correctly.
