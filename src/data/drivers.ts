@@ -24,9 +24,9 @@ const d = (iso: string) =>
 export const limitations = (firstIso: string, lastIso: string): string[] => [
   'Public data from Investing.com.',
   `Daily prices from ${d(firstIso)} to ${d(lastIso)} of the loaded file only.`,
-  'Forecast covers 30 days only.',
+  'Forecast covers the next 20 trading days only.',
   'Stock prices are very volatile, so the forecast is only a guide and cannot promise what will happen.',
-  'The recommendation follows fixed rules and is not professional financial advice.',
+  'The recommendation follows fixed rules based on published studies and is not professional financial advice.',
   'The drivers are not calculated inside the forecast.',
   'The system cannot confirm that prices match the source unless they are compared with it.',
 ]

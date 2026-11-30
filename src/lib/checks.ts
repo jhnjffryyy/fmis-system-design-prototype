@@ -185,7 +185,7 @@ export function checkFile(text: string): CheckResult {
     })
   })
 
-  // the analysis needs a 90-day forecast window plus a 30-day back-test
+  // enough data for the averages, the forecast line, and the accuracy check
   if (records.length < MIN_RECORDS) {
     problems.push({
       row: 0,

@@ -1,9 +1,11 @@
 # Stock Trend Forecasting and Advisory Module
 
 An offline, single-file prototype that loads a daily stock price file, charts the trend
-with 30 and 90 day moving averages, projects a 30 day forecast from a straight-line
-fit, checks the forecast's accuracy on the last 30 known prices, and gives a simple
-fixed-rule recommendation (Sell, Wait and watch, or Hold). It runs entirely in the
+with 5 and 20 day moving averages and a 1 percent band around the 20 day average,
+projects a 20 day forecast from a straight line fitted to the last 60 closing prices,
+checks the forecast's accuracy on the last 20 known prices, and gives a fixed-rule
+recommendation (Sell, Wait and watch, or Hold). The rules are explained, with their
+sources, in Section VII.D of the case study paper. It runs entirely in the
 browser from local CSV data. It uses public price data only, it is a prototype, and
 it is not professional financial advice.
 
@@ -82,5 +84,22 @@ These are prototype demo accounts only; there is no real personal data.
 
 ## Configuration
 
-`src/config.ts` holds all thresholds: `SHORT_WINDOW` 30, `LONG_WINDOW` 90,
-`FIT_WINDOW` 90, `FORECAST_HORIZON` 30, `MIN_RECORDS` 120, `MAX_FILE_BYTES` 5 MB.
+`src/config.ts` holds all thresholds: `SHORT_WINDOW` 5, `LONG_WINDOW` 20, `BAND` 0.01,
+`FIT_WINDOW` 60, `FORECAST_HORIZON` 20, `MIN_RECORDS` 120, `MAX_FILE_BYTES` 5 MB.
+
+The recommendation rules in `src/lib/recommend.ts`:
+
+1. Sell: the 5 day average is more than 1 percent below the 20 day average, and the
+   forecast is lower than the latest price.
+2. Wait and watch: the 5 day average is within 1 percent of the 20 day average, or the
+   two signals point in different directions.
+3. Hold: the 5 day average is more than 1 percent above the 20 day average, and the
+   forecast is higher than the latest price.
+
+## Test files for the three results
+
+The real price file cut off at earlier dates, in `test-files/`:
+
+- `DITO-test-HOLD.csv`, up to May 8, 2026, 816 records: Hold
+- `DITO-test-SELL.csv`, up to Sep 30, 2026, 915 records: Sell
+- the bundled file, up to Oct 21, 2026, 930 records: Wait and watch

@@ -7,6 +7,9 @@ const dateFmt = new Intl.DateTimeFormat('en-US', {
 
 export const fmtPrice = (v: number) => v.toFixed(2)
 
+/** 3 decimals, rounding half up on the decimal value (0.5815 shows as 0.582, not 0.581) */
+export const fmt3 = (v: number) => (Math.round(Number(v.toPrecision(12)) * 1000) / 1000).toFixed(3)
+
 export const fmtPct = (v: number) => {
   const r = v.toFixed(2)
   return r === '0.00' || r === '-0.00' ? '0.00%' : `${v >= 0 ? '+' : ''}${r}%`

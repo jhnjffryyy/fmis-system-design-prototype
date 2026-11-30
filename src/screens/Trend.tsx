@@ -1,9 +1,9 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useStore, useAnalysis } from '../store'
-import { fmtDate, fmtPrice, fmtPct, fmtPctAbs } from '../lib/format'
+import { fmtDate, fmtPrice, fmtPct, fmtPctAbs, fmt3 } from '../lib/format'
 import { nearestEarlierIso, pageCount } from '../lib/paginate'
-import { FIT_WINDOW, FORECAST_HORIZON } from '../config'
-import { Shell, ScreenTitle, Tag, EmptyState } from '../components/Shell'
+import { SHORT_WINDOW, LONG_WINDOW, BAND, FIT_WINDOW, FORECAST_HORIZON } from '../config'
+import { Shell, ScreenTitle, Tag, EmptyState, SignalIcon } from '../components/Shell'
 import type { Route } from '../router'
 
 const PRESETS = [
@@ -16,7 +16,7 @@ const PRESETS = [
 ] as const
 
 type TabKey = 'chart' | 'table'
-type SortKey = 't' | 'price' | 'open' | 'high' | 'low' | 'change' | 'vol' | 'ma30' | 'ma90'
+type SortKey = 't' | 'price' | 'open' | 'high' | 'low' | 'change' | 'vol' | 'maShort' | 'maLong'
 const PAGE_SIZE = 25
 
 export function Trend({ navigate }: { navigate: (r: Route) => void }) {
@@ -26,8 +26,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
   const rows = a?.rows ?? []
   const chg = a?.chg ?? []
   const vol = a?.vol ?? []
-  const ma30 = a?.ma30 ?? []
-  const ma90 = a?.ma90 ?? []
+  const maShort = a?.maShort ?? []
+  const maLong = a?.maLong ?? []
   const forecast = a?.forecast ?? []
   const N = rows.length
 
@@ -37,8 +37,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
   const [endIndex, setEndIndex] = useState<number>(Math.max(0, N - 1))
 
   // Chart customization toggles
-  const [showMA30, setShowMA30] = useState(true)
-  const [showMA90, setShowMA90] = useState(true)
+  const [showMAShort, setShowMAShort] = useState(true)
+  const [showMALong, setShowMALong] = useState(true)
   const [showForecast, setShowForecast] = useState(true)
   const [showVolume, setShowVolume] = useState(true)
   const [showHighLow, setShowHighLow] = useState(true)
@@ -141,8 +141,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
 
   // Reset view handler
   const handleReset = () => {
-    setShowMA30(true)
-    setShowMA90(true)
+    setShowMAShort(true)
+    setShowMALong(true)
     setShowForecast(true)
     setShowVolume(true)
     setShowHighLow(true)
@@ -180,7 +180,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
   // Chart layout geometry
   const isLog = priceScale === 'log'
   const showF = showForecast && endIndex === N - 1
-  const x1 = endIndex + (showF ? 30 : 0)
+  const x1 = endIndex + (showF ? FORECAST_HORIZON : 0)
 
   const W = chartSize.w
   const H = chartSize.h
@@ -201,8 +201,11 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
     const vals: number[] = []
     for (let i = startIndex; i <= endIndex; i++) {
       vals.push(rows[i].price)
-      if (showMA30 && ma30[i] != null) vals.push(ma30[i]!)
-      if (showMA90 && ma90[i] != null) vals.push(ma90[i]!)
+      if (showMAShort && maShort[i] != null) vals.push(maShort[i]!)
+      if (showMALong && maLong[i] != null) {
+        vals.push(maLong[i]! * (1 + BAND))
+        vals.push(maLong[i]! * (1 - BAND))
+      }
     }
     if (showF) {
       forecast.forEach((f) => {
@@ -212,7 +215,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
       })
     }
     return vals.length > 0 ? vals : [0.5, 1.0]
-  }, [rows, startIndex, endIndex, showMA30, showMA90, showF, a])
+  }, [rows, startIndex, endIndex, showMAShort, showMALong, showF, a])
 
   let lo = Math.min(...priceVals)
   let hi = Math.max(...priceVals)
@@ -300,23 +303,37 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
     return pts.join(' ')
   }, [rows, startIndex, endIndex, X, Y])
 
-  const ma30Points = useMemo(() => {
-    if (!showMA30 || !rows.length) return ''
+  const maShortPoints = useMemo(() => {
+    if (!showMAShort || !rows.length) return ''
     const pts: string[] = []
     for (let i = startIndex; i <= endIndex; i++) {
-      if (ma30[i] != null) pts.push(`${X(i).toFixed(1)},${Y(ma30[i]!).toFixed(1)}`)
+      if (maShort[i] != null) pts.push(`${X(i).toFixed(1)},${Y(maShort[i]!).toFixed(1)}`)
     }
     return pts.join(' ')
-  }, [ma30, startIndex, endIndex, showMA30, X, Y])
+  }, [maShort, startIndex, endIndex, showMAShort, X, Y])
 
-  const ma90Points = useMemo(() => {
-    if (!showMA90 || !rows.length) return ''
+  const maLongPoints = useMemo(() => {
+    if (!showMALong || !rows.length) return ''
     const pts: string[] = []
     for (let i = startIndex; i <= endIndex; i++) {
-      if (ma90[i] != null) pts.push(`${X(i).toFixed(1)},${Y(ma90[i]!).toFixed(1)}`)
+      if (maLong[i] != null) pts.push(`${X(i).toFixed(1)},${Y(maLong[i]!).toFixed(1)}`)
     }
     return pts.join(' ')
-  }, [ma90, startIndex, endIndex, showMA90, X, Y])
+  }, [maLong, startIndex, endIndex, showMALong, X, Y])
+
+  // band of BAND above and below the long moving average
+  const bandPoly = useMemo(() => {
+    if (!showMALong || !rows.length) return ''
+    const up: string[] = []
+    const dn: string[] = []
+    for (let i = startIndex; i <= endIndex; i++) {
+      const m = maLong[i]
+      if (m == null) continue
+      up.push(`${X(i).toFixed(1)},${Y(m * (1 + BAND)).toFixed(1)}`)
+      dn.unshift(`${X(i).toFixed(1)},${Y(m * (1 - BAND)).toFixed(1)}`)
+    }
+    return up.length ? `${up.join(' ')} ${dn.join(' ')}` : ''
+  }, [maLong, startIndex, endIndex, showMALong, X, Y, rows.length])
 
   // Forecast path and range polygon
   const forecastPath = useMemo(() => {
@@ -340,12 +357,12 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
     const poly = `${upPts.join(' ')} ${dnPts.join(' ')}`
     const line = linePts.join(' ')
     const lastFc = forecast[forecast.length - 1]
-    const lastX = X(endIndex + 30)
+    const lastX = X(endIndex + FORECAST_HORIZON)
     const lastY = Y(lastFc.v)
     return { poly, line, lastX, lastY, lastVal: lastFc.v }
   }, [showF, forecast, rows, endIndex, X, Y])
 
-  // Label placement with collision avoidance (year labels, High/Low, Day 30)
+  // Label placement with collision avoidance (year labels, High/Low, last forecast day)
   const labelLayout = useMemo(() => {
     type Box = { x0: number; y0: number; x1: number; y1: number }
     const boxes: Box[] = []
@@ -353,9 +370,9 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
     const overlaps = (a: Box, b: Box) =>
       a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
     const free = (b: Box) => !boxes.some((o) => overlaps(b, o))
-    // the "Next 30 days" zone label has priority over year labels
+    // the "Next N days" zone label has priority over year labels
     if (showF) {
-      const w = 'Next 30 days'.length * TWL
+      const w = `Next ${FORECAST_HORIZON} days`.length * TWL
       boxes.push({ x0: W - R - w, y0: T + 3, x1: W - R, y1: T + 17 })
     }
     // year labels occupy the top strip; a colliding one is hidden
@@ -395,11 +412,11 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
           [markers.low.y + 20, markers.low.y - 8],
         )
       : null
-    // Day 30 forecast label: above, then below; hidden when it collides or the
+    // last forecast day label: above, then below; hidden when it collides or the
     // chart is narrower than 520px (the Forecast card shows the value).
-    let day30: { x: number; y: number; text: string } | null = null
+    let dayEnd: { x: number; y: number; text: string } | null = null
     if (forecastPath && W >= 520) {
-      const text = `Day 30: ${fmtPrice(forecastPath.lastVal)}`
+      const text = `Day ${FORECAST_HORIZON}: ${fmtPrice(forecastPath.lastVal)}`
       const w = text.length * TWL
       const x1e = W - R
       const guideY = Y(rows[endIndex].price)
@@ -420,12 +437,12 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
         const b: Box = { x0: x1e - w, y0: bl - 12, x1: x1e, y1: bl + 4 }
         if (!hit(b)) {
           boxes.push(b)
-          day30 = { x: x1e, y: bl, text }
+          dayEnd = { x: x1e, y: bl, text }
           break
         }
       }
     }
-    return { high, low, day30, yearShow }
+    return { high, low, dayEnd, yearShow }
   }, [markers, yearLines, forecastPath, rows, startIndex, endIndex, W, T, L, R, X, Y, showF])
 
   // X-axis date ticks
@@ -479,8 +496,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
         date: fmtDate(r.iso),
         price: r.price,
         change: chg[hoverIndex],
-        ma30: ma30[hoverIndex],
-        ma90: ma90[hoverIndex],
+        maShort: maShort[hoverIndex],
+        maLong: maLong[hoverIndex],
         vol: vol[hoverIndex],
         x: X(hoverIndex),
         y: Y(r.price),
@@ -515,8 +532,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
       low: r.low ?? null,
       change: chg[i],
       vol: vol[i],
-      ma30: ma30[i],
-      ma90: ma90[i],
+      maShort: maShort[i],
+      maLong: maLong[i],
     }))
 
     list.sort((x, y) => {
@@ -528,7 +545,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
     })
 
     return list
-  }, [chg, vol, ma30, ma90, rows, a, sortKey, sortDir])
+  }, [chg, vol, maShort, maLong, rows, a, sortKey, sortDir])
 
   const pages = pageCount(tableData.length, PAGE_SIZE)
   const pageRows = tableData.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
@@ -577,7 +594,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
       </ScreenTitle>
 
       <div className="method mut" style={{ margin: '-8px 0 14px' }}>
-        Method: Time Series Analysis, using Simple Moving Average and Linear Trend Regression, with a 30 day forecast.
+        Method: Time Series Analysis, using Simple Moving Average and Linear Trend Regression, with a {FORECAST_HORIZON} day forecast.
       </div>
 
       <div className="f7-cols">
@@ -667,7 +684,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                   onPointerMove={handlePointerMove}
                   onPointerLeave={handlePointerLeave}
                   role="img"
-                  aria-label={`Closing price chart. Latest ${fmtPrice(a.latest)} on ${fmtDate(a.latestIso)}. Forecast day 30 ${fmtPrice(a.forecast30)}.`}
+                  aria-label={`Closing price chart. Latest ${fmtPrice(a.latest)} on ${fmtDate(a.latestIso)}. Forecast day ${FORECAST_HORIZON} ${fmtPrice(a.forecastEnd)}.`}
                 >
                   {/* y-axis title, rotated, left of the tick labels */}
                   <text
@@ -710,7 +727,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                         textAnchor="end"
                         fill="var(--c-price)"
                       >
-                        Next 30 days
+                        Next {FORECAST_HORIZON} days
                       </text>
                     </g>
                   )}
@@ -751,23 +768,28 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                     </g>
                   )}
 
-                  {/* 90-day moving average */}
-                  {showMA90 && ma90Points && (
+                  {/* band around the long moving average */}
+                  {showMALong && bandPoly && (
+                    <polygon points={bandPoly} fill="var(--c-band)" opacity={0.28} />
+                  )}
+
+                  {/* long moving average */}
+                  {showMALong && maLongPoints && (
                     <polyline
                       fill="none"
-                      stroke="var(--c-ma90)"
+                      stroke="var(--c-ma-long)"
                       strokeWidth="2"
-                      points={ma90Points}
+                      points={maLongPoints}
                     />
                   )}
 
-                  {/* 30-day moving average */}
-                  {showMA30 && ma30Points && (
+                  {/* short moving average */}
+                  {showMAShort && maShortPoints && (
                     <polyline
                       fill="none"
-                      stroke="var(--c-ma30)"
+                      stroke="var(--c-ma-short)"
                       strokeWidth="2.2"
-                      points={ma30Points}
+                      points={maShortPoints}
                     />
                   )}
 
@@ -779,7 +801,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                     points={pricePoints}
                   />
 
-                  {/* 30-day forecast & confidence band */}
+                  {/* forecast & 95% range */}
                   {forecastPath && (
                     <g>
                       <polygon points={forecastPath.poly} fill="var(--c-forecast)" opacity={0.1} />
@@ -790,16 +812,16 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                         strokeDasharray="5 4"
                         points={forecastPath.line}
                       />
-                      {labelLayout.day30 && (
+                      {labelLayout.dayEnd && (
                         <text
-                          x={labelLayout.day30.x}
-                          y={labelLayout.day30.y}
+                          x={labelLayout.dayEnd.x}
+                          y={labelLayout.dayEnd.y}
                           fontSize="12"
                           fontWeight="600"
                           textAnchor="end"
                           fill="var(--c-forecast)"
                         >
-                          {labelLayout.day30.text}
+                          {labelLayout.dayEnd.text}
                         </text>
                       )}
                     </g>
@@ -902,7 +924,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                   Closing price from {fmtDate(a.firstIso)} at {fmtPrice(a.first)} to{' '}
                   {fmtDate(a.latestIso)} at {fmtPrice(a.latest)}. High{' '}
                   {fmtPrice(a.high.v)} on {fmtDate(a.high.iso)}. Low {fmtPrice(a.low.v)} on{' '}
-                  {fmtDate(a.low.iso)}. Forecast day 30 {fmtPrice(a.forecast30)}. The Data
+                  {fmtDate(a.low.iso)}. Forecast day {FORECAST_HORIZON} {fmtPrice(a.forecastEnd)}. The Data
                   table tab shows the same numbers in text form.
                 </div>
 
@@ -937,9 +959,9 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                           {fmtPct(hoverData.change ?? 0)}
                         </b>
                         <br />
-                        30 day average <b>{hoverData.ma30 != null ? fmtPrice(hoverData.ma30) : '–'}</b>
+                        {SHORT_WINDOW} day average <b>{hoverData.maShort != null ? fmtPrice(hoverData.maShort) : '–'}</b>
                         <br />
-                        90 day average <b>{hoverData.ma90 != null ? fmtPrice(hoverData.ma90) : '–'}</b>
+                        {LONG_WINDOW} day average <b>{hoverData.maLong != null ? fmtPrice(hoverData.maLong) : '–'}</b>
                         <br />
                         Volume <b>{hoverData.vol != null ? `${hoverData.vol.toFixed(2)} M` : 'no data'}</b>
                       </>
@@ -956,19 +978,19 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                 </span>
                 <button
                   type="button"
-                  aria-pressed={showMA30}
-                  onClick={() => setShowMA30((s) => !s)}
+                  aria-pressed={showMAShort}
+                  onClick={() => setShowMAShort((s) => !s)}
                 >
-                  <i style={{ borderColor: 'var(--c-ma30)' }} />
-                  30 day average
+                  <i style={{ borderColor: 'var(--c-ma-short)' }} />
+                  {SHORT_WINDOW} day average
                 </button>
                 <button
                   type="button"
-                  aria-pressed={showMA90}
-                  onClick={() => setShowMA90((s) => !s)}
+                  aria-pressed={showMALong}
+                  onClick={() => setShowMALong((s) => !s)}
                 >
-                  <i style={{ borderColor: 'var(--c-ma90)' }} />
-                  90 day average
+                  <i style={{ borderColor: 'var(--c-ma-long)' }} />
+                  {LONG_WINDOW} day average and {Math.round(BAND * 100)}% band
                 </button>
                 <button
                   type="button"
@@ -1040,8 +1062,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                           ['low', 'Low'],
                           ['vol', 'Volume'],
                           ['change', 'Change %'],
-                          ['ma30', '30 day average'],
-                          ['ma90', '90 day average'],
+                          ['maShort', `${SHORT_WINDOW} day average`],
+                          ['maLong', `${LONG_WINDOW} day average`],
                         ] as [SortKey, string][]
                       ).map(([k, lbl]) => (
                         <th
@@ -1081,8 +1103,8 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                         >
                           {fmtPct(row.change)}
                         </td>
-                        <td>{row.ma30 != null ? fmtPrice(row.ma30) : '–'}</td>
-                        <td>{row.ma90 != null ? fmtPrice(row.ma90) : '–'}</td>
+                        <td>{row.maShort != null ? fmtPrice(row.maShort) : '–'}</td>
+                        <td>{row.maLong != null ? fmtPrice(row.maLong) : '–'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1103,30 +1125,30 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
               <b>{fmtPrice(a.latest)}</b>
             </div>
             <div className="f7-st">
-              <span>30 day average</span>
-              <b>{fmtPrice(a.avg30)}</b>
+              <span>{SHORT_WINDOW} day average</span>
+              <b>{fmt3(a.avgShort)}</b>
             </div>
             <div className="f7-st">
-              <span>90 day average</span>
-              <b>{fmtPrice(a.avg90)}</b>
+              <span>{LONG_WINDOW} day average</span>
+              <b>{fmt3(a.avgLong)}</b>
             </div>
             <div className="f7-st">
-              <span>Trend</span>
-              <b style={{ color: a.trend === 'Downward' ? 'var(--sell)' : 'inherit', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                {a.trend}
-                {a.trend === 'Downward' && (
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 4 v14 M6 12 l6 6 6 -6" />
-                  </svg>
-                )}
+              <span>{LONG_WINDOW} day band</span>
+              <b>{fmt3(a.bandLower)} to {fmt3(a.bandUpper)}</b>
+            </div>
+            <div className="f7-st">
+              <span>Averages signal</span>
+              <b style={{ color: a.trend === 'Downward' ? 'var(--sell)' : a.trend === 'Upward' ? 'var(--hold)' : 'var(--wait-text)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                {a.trend === 'Upward' ? 'Points up' : a.trend === 'Downward' ? 'Points down' : 'Inside band'}
+                <SignalIcon signal={a.trend === 'Upward' ? 'up' : a.trend === 'Downward' ? 'down' : 'none'} />
               </b>
             </div>
           </div>
 
           {/* Card: Forecast */}
           <div className="card f7-sb">
-            <h4>Forecast, next 30 days</h4>
-            <div className="f7-fb">{fmtPrice(a.forecast30)}</div>
+            <h4>Forecast, next {FORECAST_HORIZON} days</h4>
+            <div className="f7-fb">{fmtPrice(a.forecastEnd)}</div>
             <div className="sub" style={{ color: a.forecastPct < 0 ? 'var(--sell)' : 'var(--hold)' }}>
               {fmtPct(a.forecastPct)} against the latest price
             </div>
@@ -1140,7 +1162,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
           <div className="card f7-sb">
             <h4>Accuracy check</h4>
             <div className="sub" style={{ marginBottom: '6px' }}>
-              Forecast of the last 30 known prices using only earlier data, compared with the
+              Forecast of the last {FORECAST_HORIZON} known prices using only earlier data, compared with the
               real prices.
             </div>
             {a.mae == null ? (
@@ -1152,7 +1174,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                     Average difference
                     <InfoTip
                       id="tip-mae"
-                      text="The average gap between the forecast and the real price over the last 30 known days."
+                      text={`The average gap between the forecast and the real price over the last ${FORECAST_HORIZON} known days.`}
                     />
                   </span>
                   <b>{fmtPrice(a.mae)}</b>
@@ -1210,18 +1232,18 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
               <label className="f7-chk">
                 <input
                   type="checkbox"
-                  checked={showMA30}
-                  onChange={(e) => setShowMA30(e.target.checked)}
+                  checked={showMAShort}
+                  onChange={(e) => setShowMAShort(e.target.checked)}
                 />
-                30 day average
+                {SHORT_WINDOW} day average
               </label>
               <label className="f7-chk">
                 <input
                   type="checkbox"
-                  checked={showMA90}
-                  onChange={(e) => setShowMA90(e.target.checked)}
+                  checked={showMALong}
+                  onChange={(e) => setShowMALong(e.target.checked)}
                 />
-                90 day average
+                {LONG_WINDOW} day average and band
               </label>
               <label className="f7-chk">
                 <input
@@ -1229,7 +1251,7 @@ export function Trend({ navigate }: { navigate: (r: Route) => void }) {
                   checked={showForecast}
                   onChange={(e) => setShowForecast(e.target.checked)}
                 />
-                30 day forecast
+                {FORECAST_HORIZON} day forecast
               </label>
               <label className="f7-chk">
                 <input

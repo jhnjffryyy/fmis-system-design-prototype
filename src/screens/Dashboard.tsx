@@ -1,7 +1,8 @@
 import { useStore, useAnalysis } from '../store'
 import type { Decision } from '../lib/recommend'
 import { fmtDate, fmtMonth, fmtPrice, fmtPct } from '../lib/format'
-import { Shell, ScreenTitle, CheckIcon, CrossIcon, EmptyState } from '../components/Shell'
+import { Shell, ScreenTitle, SignalCheck, EmptyState } from '../components/Shell'
+import { SHORT_WINDOW, LONG_WINDOW } from '../config'
 import { LineChart } from '../components/LineChart'
 import type { Route } from '../router'
 
@@ -68,12 +69,12 @@ export function Dashboard({ navigate }: { navigate: (r: Route) => void }) {
           <ChangeValue v={a.change} />
         </div>
         <div className="tick">
-          <div className="label">30 day average</div>
-          <b>{fmtPrice(a.avg30)}</b>
+          <div className="label">{SHORT_WINDOW} day average</div>
+          <b>{fmtPrice(a.avgShort)}</b>
         </div>
         <div className="tick">
-          <div className="label">90 day average</div>
-          <b>{fmtPrice(a.avg90)}</b>
+          <div className="label">{LONG_WINDOW} day average</div>
+          <b>{fmtPrice(a.avgLong)}</b>
         </div>
       </div>
       <div className="dash-row">
@@ -105,12 +106,7 @@ export function Dashboard({ navigate }: { navigate: (r: Route) => void }) {
           <div className="label">Current recommendation</div>
           {decisionTag(rec.decision)}
           {rec.conditions.map((c) => (
-            <div className="check" key={c.text}>
-              <span className={c.yes ? 'yes' : 'no'}>
-                {c.yes ? <CheckIcon /> : <CrossIcon />} {c.yes ? 'yes' : 'no'}
-              </span>
-              <span>{c.text}</span>
-            </div>
+            <SignalCheck key={c.text} c={c} />
           ))}
           <button className="btn btn-sm" onClick={() => navigate('recommendation')}>
             View recommendation

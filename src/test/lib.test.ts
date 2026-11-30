@@ -3,10 +3,10 @@ import { parseCsv } from '../lib/csv'
 import { checkFile, checkFileSize } from '../lib/checks'
 import { analyze } from '../lib/analysis'
 import { recommend } from '../lib/recommend'
-import { fmtPct, fmtPctAbs } from '../lib/format'
+import { fmtPct, fmtPctAbs, fmt3 } from '../lib/format'
 import { nearestEarlierIso, pageCount } from '../lib/paginate'
 import { limitations } from '../data/drivers'
-import { MAX_FILE_BYTES } from '../config'
+import { MAX_FILE_BYTES, FORECAST_HORIZON } from '../config'
 import bundledCsv from '../data/prices/DITO-Historical-Data.csv?raw'
 import demoErrorsCsv from '../data/demo/DITO-demo-with-errors.csv?raw'
 
@@ -241,35 +241,52 @@ describe('analyze', () => {
     expect(a.latest).toBe(0.59)
     expect(a.latestIso).toBe('2026-10-21')
     expect(a.change.toFixed(2)).toBe('0.00')
-    expect(a.avg30.toFixed(2)).toBe('0.60')
-    expect(a.avg90.toFixed(2)).toBe('0.69')
+    expect(a.avgShort.toFixed(3)).toBe('0.590')
+    expect(a.avgLong.toFixed(4)).toBe('0.5815')
+    expect(a.bandUpper.toFixed(4)).toBe('0.5873')
+    expect(a.bandLower.toFixed(4)).toBe('0.5757')
     expect(a.avgPrice.toFixed(2)).toBe('1.71')
     expect(a.high).toEqual({ v: 3.69, iso: '2023-10-19' })
     expect(a.low).toEqual({ v: 0.54, iso: '2026-10-08' })
     expect(a.first).toBe(2.81)
     expect(a.firstIso).toBe('2023-01-03')
     expect(a.totalChange.toFixed(1)).toBe('-79.0')
-    expect(a.trend).toBe('Downward')
-    expect(a.forecast30.toFixed(2)).toBe('0.51')
-    expect(a.forecastPct.toFixed(1)).toBe('-13.2')
-    expect(a.mae!.toFixed(2)).toBe('0.06')
-    expect(a.maxError!.toFixed(2)).toBe('0.11')
-    expect(a.mape!.toFixed(1)).toBe('10.5')
-    expect(recommend(a).decision).toBe('SELL')
+    // 5 day average is just above the upper limit of the band
+    expect(a.trend).toBe('Upward')
+    expect(a.forecastEnd.toFixed(4)).toBe('0.4730')
+    expect(a.forecastPct.toFixed(2)).toBe('-19.84')
+    // accuracy check on Sep 24 to Oct 21, 2026
+    expect(a.mae!.toFixed(4)).toBe('0.0386')
+    expect(a.maxError!.toFixed(4)).toBe('0.0788')
+    expect(a.mape!.toFixed(2)).toBe('6.75')
+    expect(recommend(a).decision).toBe('WAIT AND WATCH')
   })
 
-  it('first 928 rows reproduce the paper column', () => {
-    const a928 = analyze(rows.slice(0, 928))
-    expect(a928.latestIso).toBe('2026-10-19')
-    expect(a928.latest).toBe(0.59)
-    expect(a928.change.toFixed(2)).toBe('-1.67')
-    expect(a928.avg30.toFixed(2)).toBe('0.60')
-    expect(a928.avg90.toFixed(2)).toBe('0.69')
+  it('cut off at May 8, 2026 gives Hold, as in Table XII', () => {
+    const cut = analyze(rows.filter((r) => r.iso <= '2026-05-08'))
+    expect(cut.rows).toHaveLength(816)
+    expect(cut.latest).toBe(0.93)
+    expect(cut.avgShort.toFixed(3)).toBe('0.942')
+    expect(cut.avgLong.toFixed(3)).toBe('0.891')
+    expect(cut.bandUpper.toFixed(3)).toBe('0.900')
+    expect(cut.forecastEnd.toFixed(3)).toBe('0.998')
+    expect(recommend(cut).decision).toBe('HOLD')
   })
 
-  it('produces a 30 point forecast on the next weekdays', () => {
-    expect(a.forecast).toHaveLength(30)
-    expect(a.forecast[29].v).toBeCloseTo(a.forecast30, 10)
+  it('cut off at Sep 30, 2026 gives Sell, as in Table XII', () => {
+    const cut = analyze(rows.filter((r) => r.iso <= '2026-09-30'))
+    expect(cut.rows).toHaveLength(915)
+    expect(cut.latest).toBe(0.6)
+    expect(cut.avgShort.toFixed(3)).toBe('0.604')
+    expect(cut.avgLong.toFixed(4)).toBe('0.6335')
+    expect(cut.bandLower.toFixed(3)).toBe('0.627')
+    expect(cut.forecastEnd.toFixed(3)).toBe('0.543')
+    expect(recommend(cut).decision).toBe('SELL')
+  })
+
+  it('produces a 20 point forecast on the next weekdays', () => {
+    expect(a.forecast).toHaveLength(FORECAST_HORIZON)
+    expect(a.forecast[FORECAST_HORIZON - 1].v).toBeCloseTo(a.forecastEnd, 10)
     for (let i = 0; i < a.forecast.length; i++) {
       const f = a.forecast[i]
       expect(f.upper!).toBeGreaterThanOrEqual(f.v)
@@ -313,35 +330,60 @@ describe('analyze guard', () => {
 
 describe('recommend', () => {
   const a = analyze(checkFile(bundledCsv).rows)
-  it('SELL on the bundled data', () => {
+  it('WAIT AND WATCH on the bundled data, since the signals disagree', () => {
     const rec = recommend(a)
-    expect(rec.decision).toBe('SELL')
-    expect(rec.conditions[0].yes).toBe(true)
-    expect(rec.conditions[1].yes).toBe(true)
+    expect(rec.decision).toBe('WAIT AND WATCH')
+    expect(rec.conditions.map((c) => c.signal)).toEqual(['up', 'down'])
+    expect(fmt3(a.avgLong)).toBe('0.582')
+    expect(rec.conditions[0].text).toBe('5 day average 0.590 is above the upper limit 0.587 of the 20 day band')
+    expect(rec.upper.toFixed(3)).toBe('0.587')
+    expect(rec.lower.toFixed(3)).toBe('0.576')
   })
 
-  it('HOLD when averages rise and the forecast is higher', () => {
+  it('SELL when the 5 day average is more than 1 percent below and the forecast is lower', () => {
     expect(
-      recommend({ avg30: 0.9, avg90: 0.6, forecast30: 1.2, latest: 0.8 }).decision,
+      recommend({ avgShort: 0.6, avgLong: 0.7, forecastEnd: 0.5, latest: 0.6 }).decision,
+    ).toBe('SELL')
+  })
+
+  it('HOLD when the 5 day average is more than 1 percent above and the forecast is higher', () => {
+    expect(
+      recommend({ avgShort: 0.9, avgLong: 0.6, forecastEnd: 1.2, latest: 0.8 }).decision,
     ).toBe('HOLD')
   })
 
-  it('WAIT AND WATCH when only one condition is true', () => {
+  it('WAIT AND WATCH when the two signals point in different directions', () => {
     expect(
-      recommend({ avg30: 0.5, avg90: 0.7, forecast30: 1.0, latest: 0.8 }).decision,
+      recommend({ avgShort: 0.5, avgLong: 0.7, forecastEnd: 1.0, latest: 0.8 }).decision,
     ).toBe('WAIT AND WATCH')
     expect(
-      recommend({ avg30: 0.9, avg90: 0.7, forecast30: 0.4, latest: 0.8 }).decision,
+      recommend({ avgShort: 0.9, avgLong: 0.7, forecastEnd: 0.4, latest: 0.8 }).decision,
     ).toBe('WAIT AND WATCH')
   })
 
-  it('treats equality as not true in either direction', () => {
+  it('WAIT AND WATCH when the 5 day average is inside the 1 percent band', () => {
+    // 0.5 percent below and 0.5 percent above: inside the band, even with a matching forecast
+    const below = recommend({ avgShort: 0.995, avgLong: 1, forecastEnd: 0.5, latest: 0.9 })
+    expect(below.decision).toBe('WAIT AND WATCH')
+    expect(below.conditions[0].signal).toBe('none')
     expect(
-      recommend({ avg30: 0.7, avg90: 0.7, forecast30: 0.8, latest: 0.8 }).decision,
+      recommend({ avgShort: 1.005, avgLong: 1, forecastEnd: 1.5, latest: 0.9 }).decision,
+    ).toBe('WAIT AND WATCH')
+  })
+
+  it('a value exactly on a band limit counts as inside the band', () => {
+    expect(
+      recommend({ avgShort: 1.01, avgLong: 1, forecastEnd: 1.5, latest: 0.9 }).decision,
     ).toBe('WAIT AND WATCH')
     expect(
-      recommend({ avg30: 0.7, avg90: 0.7, forecast30: 0.9, latest: 0.8 }).decision,
+      recommend({ avgShort: 0.99, avgLong: 1, forecastEnd: 0.5, latest: 0.9 }).decision,
     ).toBe('WAIT AND WATCH')
+  })
+
+  it('an equal forecast gives no signal', () => {
+    const rec = recommend({ avgShort: 0.6, avgLong: 0.7, forecastEnd: 0.8, latest: 0.8 })
+    expect(rec.decision).toBe('WAIT AND WATCH')
+    expect(rec.conditions[1].signal).toBe('none')
   })
 })
 
@@ -379,7 +421,10 @@ describe('new Phase 3 helpers', () => {
     expect(lines[1]).toBe(
       'Daily prices from Jan 3, 2023 to Oct 21, 2026 of the loaded file only.',
     )
-    expect(lines[2]).toBe('Forecast covers 30 days only.')
+    expect(lines[2]).toBe('Forecast covers the next 20 trading days only.')
+    expect(lines[4]).toBe(
+      'The recommendation follows fixed rules based on published studies and is not professional financial advice.',
+    )
     expect(lines[6]).toBe(
       'The system cannot confirm that prices match the source unless they are compared with it.',
     )

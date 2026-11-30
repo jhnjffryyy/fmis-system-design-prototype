@@ -1,6 +1,7 @@
 import type { PricePoint } from './checks'
-import { SHORT_WINDOW, LONG_WINDOW, FIT_WINDOW, FORECAST_HORIZON, MIN_RECORDS } from '../config'
+import { SHORT_WINDOW, LONG_WINDOW, BAND, FIT_WINDOW, FORECAST_HORIZON } from '../config'
 
+/** Direction of the short average against the band around the long average. */
 export type Trend = 'Upward' | 'Downward' | 'Flat'
 
 export interface ForecastPoint {
@@ -16,21 +17,29 @@ export interface Analysis {
   latest: number
   latestIso: string
   change: number // percent
-  avg30: number
-  avg90: number
+  /** 5 day average of the latest closes */
+  avgShort: number
+  /** 20 day average of the latest closes */
+  avgLong: number
+  /** upper limit of the band, avgLong × (1 + BAND) */
+  bandUpper: number
+  /** lower limit of the band, avgLong × (1 − BAND) */
+  bandLower: number
   avgPrice: number
   totalChange: number // percent
-  ma30: (number | null)[]
-  ma90: (number | null)[]
+  maShort: (number | null)[]
+  maLong: (number | null)[]
   high: { v: number; iso: string }
   low: { v: number; iso: string }
   first: number
   firstIso: string
+  /** Upward: short average above the upper limit. Downward: below the lower limit. Flat: inside the band. */
   trend: Trend
-  /** 30 forecast points (x = 90..119 of the last-90 OLS), dated to the next 30 weekdays */
+  /** FORECAST_HORIZON points of the last-FIT_WINDOW straight line, dated to the next weekdays */
   forecast: ForecastPoint[]
-  forecast30: number
-  /** mean absolute percentage error of the same model run 30 days back */
+  /** forecast value on the last forecast day */
+  forecastEnd: number
+  /** mean absolute percentage error of the same model run FORECAST_HORIZON days back */
   mape: number | null
   mae: number | null
   maxError: number | null
@@ -41,6 +50,7 @@ export interface Analysis {
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
+/** least squares straight line over x = 0..n-1 */
 function ols(ys: number[]): { a: number; b: number } {
   const n = ys.length
   const mx = (n - 1) / 2
@@ -66,6 +76,14 @@ function ma(xs: number[], w: number): (number | null)[] {
   return out
 }
 
+/** two sided 95% t critical value, Cornish-Fisher expansion, good to 3 decimals for df >= 10 */
+export function tCrit95(df: number): number {
+  const z = 1.959964
+  const z3 = z ** 3
+  const z5 = z ** 5
+  return z + (z3 + z) / (4 * df) + (5 * z5 + 16 * z3 + 3 * z) / (96 * df * df)
+}
+
 /** next n weekday dates (UTC) after t, as ISO strings */
 export function nextWeekdays(t: number, n: number): { iso: string; t: number }[] {
   const out: { iso: string; t: number }[] = []
@@ -76,6 +94,13 @@ export function nextWeekdays(t: number, n: number): { iso: string; t: number }[]
     if (day !== 0 && day !== 6) out.push({ iso: new Date(d).toISOString().slice(0, 10), t: d })
   }
   return out
+}
+
+/** Upward, Downward, or Flat by the 1 percent band rule */
+export function bandTrend(avgShort: number, avgLong: number): Trend {
+  if (avgShort > avgLong * (1 + BAND)) return 'Upward'
+  if (avgShort < avgLong * (1 - BAND)) return 'Downward'
+  return 'Flat'
 }
 
 export function analyze(rows: PricePoint[]): Analysis {
@@ -90,19 +115,21 @@ export function analyze(rows: PricePoint[]): Analysis {
       latest: only,
       latestIso: iso,
       change: 0,
-      avg30: only,
-      avg90: only,
+      avgShort: only,
+      avgLong: only,
+      bandUpper: only * (1 + BAND),
+      bandLower: only * (1 - BAND),
       avgPrice: only,
       totalChange: 0,
-      ma30: [],
-      ma90: [],
+      maShort: [],
+      maLong: [],
       high: { v: only, iso },
       low: { v: only, iso },
       first: only,
       firstIso: iso,
       trend: 'Flat',
       forecast: [],
-      forecast30: only,
+      forecastEnd: only,
       mape: null,
       mae: null,
       maxError: null,
@@ -113,8 +140,8 @@ export function analyze(rows: PricePoint[]): Analysis {
   }
   const latest = closes[n - 1]
   const prev = closes[n - 2]
-  const avg30 = mean(closes.slice(-SHORT_WINDOW))
-  const avg90 = mean(closes.slice(-LONG_WINDOW))
+  const avgShort = mean(closes.slice(-SHORT_WINDOW))
+  const avgLong = mean(closes.slice(-LONG_WINDOW))
 
   let hiI = 0
   let loI = 0
@@ -123,9 +150,11 @@ export function analyze(rows: PricePoint[]): Analysis {
     if (closes[i] < closes[loI]) loI = i
   }
 
-  const trend: Trend = avg30 < avg90 ? 'Downward' : avg30 > avg90 ? 'Upward' : 'Flat'
+  const trend = bandTrend(avgShort, avgLong)
 
-  // OLS on last 90 closes, x = 0..89; forecast x = 90..119
+  // straight line on the last FIT_WINDOW closes, x = 0..FIT_WINDOW-1;
+  // the forecast continues at x = FIT_WINDOW..FIT_WINDOW+FORECAST_HORIZON-1,
+  // which is day FIT_WINDOW+1..FIT_WINDOW+FORECAST_HORIZON when days are numbered from 1
   const win = closes.slice(-FIT_WINDOW)
   const { a, b } = ols(win)
 
@@ -139,12 +168,12 @@ export function analyze(rows: PricePoint[]): Analysis {
   const mx = (win.length - 1) / 2
   let ssX = 0
   for (let x = 0; x < win.length; x++) ssX += (x - mx) ** 2
-  const tCrit = 1.987 // 95% prediction interval critical value for df ~ 88
+  const tCrit = tCrit95(df) // 95% prediction interval
 
   const lastT = rows[n - 1].t
   const fut = nextWeekdays(lastT, FORECAST_HORIZON)
   const forecast: ForecastPoint[] = fut.map((f, i) => {
-    const xVal = FIT_WINDOW + i
+    const xVal = win.length + i
     const v = a + b * xVal
     const sePred = olsStdErr * Math.sqrt(1 + 1 / win.length + ((xVal - mx) ** 2) / (ssX || 1))
     const margin = tCrit * sePred
@@ -155,14 +184,15 @@ export function analyze(rows: PricePoint[]): Analysis {
       upper: v + margin,
     }
   })
-  const forecast30 = a + b * (FIT_WINDOW + FORECAST_HORIZON - 1)
+  const forecastEnd = a + b * (win.length + FORECAST_HORIZON - 1)
 
-  // accuracy: same fit on closes[-120:-30], compare with the real last 30
+  // accuracy: the same fit on the FIT_WINDOW closes before the last
+  // FORECAST_HORIZON, compared with the real last FORECAST_HORIZON closes
   let mape: number | null = null
   let mae: number | null = null
   let maxError: number | null = null
-  if (n >= MIN_RECORDS) {
-    const base = closes.slice(-MIN_RECORDS, -FORECAST_HORIZON)
+  if (n >= FIT_WINDOW + FORECAST_HORIZON) {
+    const base = closes.slice(-(FIT_WINDOW + FORECAST_HORIZON), -FORECAST_HORIZON)
     const fit = ols(base)
     const actual = closes.slice(-FORECAST_HORIZON)
     const diffs = actual.map((v, i) => Math.abs(fit.a + fit.b * (FIT_WINDOW + i) - v))
@@ -187,23 +217,25 @@ export function analyze(rows: PricePoint[]): Analysis {
     latest,
     latestIso: rows[n - 1].iso,
     change: (latest / prev - 1) * 100,
-    avg30,
-    avg90,
+    avgShort,
+    avgLong,
+    bandUpper: avgLong * (1 + BAND),
+    bandLower: avgLong * (1 - BAND),
     avgPrice: mean(closes),
     totalChange: (latest / closes[0] - 1) * 100,
-    ma30: ma(closes, SHORT_WINDOW),
-    ma90: ma(closes, LONG_WINDOW),
+    maShort: ma(closes, SHORT_WINDOW),
+    maLong: ma(closes, LONG_WINDOW),
     high: { v: closes[hiI], iso: rows[hiI].iso },
     low: { v: closes[loI], iso: rows[loI].iso },
     first: closes[0],
     firstIso: rows[0].iso,
     trend,
     forecast,
-    forecast30,
+    forecastEnd,
     mape,
     mae,
     maxError,
-    forecastPct: latest > 0 ? ((forecast30 / latest) - 1) * 100 : 0,
+    forecastPct: latest > 0 ? ((forecastEnd / latest) - 1) * 100 : 0,
     chg,
     vol,
   }

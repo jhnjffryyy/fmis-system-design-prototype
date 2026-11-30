@@ -8,7 +8,7 @@
   --line-ctl:#8A94A3;
   --err-bg:#FDECEC; --err-text:#B71C1C;
   /* chart layers, same on every screen */
-  --c-price:#14396f; --c-ma30:#1e88e5; --c-ma90:#8a94a3; --c-forecast:#212121;
+  --c-price:#14396f; --c-ma-short:#1e88e5; --c-ma-long:#8a94a3; --c-band:#8a94a3; --c-forecast:#212121;
   --c-volume:#7C93BC; --c-grid:#e3e9f1; --c-fzone:#eaf1fb; --c-axis-text:#5f6b7a;
   /* spacing scale */
   --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px;
@@ -454,6 +454,10 @@ table.f7-table tr:hover{ background:#F8FAFD; }
 .check{ font-size:.875rem; margin-bottom:var(--s-2); display:flex; gap:var(--s-2); color:var(--ink-2); }
 .check .yes{ color:var(--hold); font-weight:700; display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; }
 .check .no{ color:var(--ink-2); font-weight:700; display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; }
+.check .sig{ font-weight:700; display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; white-space:nowrap; }
+.check .sig.up{ color:var(--hold); }
+.check .sig.down{ color:var(--sell); }
+.check .sig.none{ color:var(--wait-text); }
 .drivers{ margin:0; padding-left:18px; font-size:.875rem; color:var(--ink-2); }
 .drivers li{ margin-bottom:6px; }
 .drivers.ledger{ padding:0; list-style:none; display:flex; flex-direction:column; }

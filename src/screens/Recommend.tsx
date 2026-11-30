@@ -1,6 +1,9 @@
 import { useStore, useAnalysis } from '../store'
 import { DRIVERS, OUTSIDE_FACTORS, DISCLAIMER } from '../data/drivers'
-import { Shell, ScreenTitle, Tag, CheckIcon, CrossIcon, EmptyState } from '../components/Shell'
+import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState } from '../components/Shell'
+import { RULES } from '../lib/recommend'
+import { fmt3 } from '../lib/format'
+import { LONG_WINDOW } from '../config'
 import type { Route } from '../router'
 
 const OPTS = ['SELL', 'WAIT AND WATCH', 'HOLD'] as const
@@ -53,9 +56,11 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
       <div className="card rules-box">
         <b>The three rules:</b>
         <ol>
-          <li><b>Sell:</b> the 30 day average is below the 90 day average and the forecast is lower than the latest price.</li>
-          <li><b>Wait and watch:</b> only one of those two conditions is true, so the signals are mixed.</li>
-          <li><b>Hold:</b> the 30 day average is above the 90 day average and the forecast is higher than the latest price.</li>
+          {RULES.map((r) => (
+            <li key={r.name}>
+              <b>{r.name}:</b> {r.text}
+            </li>
+          ))}
         </ol>
       </div>
 
@@ -63,20 +68,13 @@ export function Recommend({ navigate }: { navigate: (r: Route) => void }) {
         <div className="card">
           <h5>Why</h5>
           {rec.conditions.map((c) => (
-            <div className="check" key={c.text}>
-              <span className={c.yes ? 'yes' : 'no'}>
-                {c.yes ? <CheckIcon /> : <CrossIcon />} {c.yes ? 'yes' : 'no'}
-              </span>
-              <span>{c.text}</span>
-            </div>
+            <SignalCheck key={c.text} c={c} />
           ))}
           <div className="means">
-            <b>What this means:</b>{' '}
-            {rec.decision === 'SELL'
-              ? 'Recent prices are below the longer trend and the forecast is still lower. The system advises Sell.'
-              : rec.decision === 'HOLD'
-              ? 'Recent prices are above the longer trend and the forecast is higher. The system advises Hold.'
-              : 'The signals do not agree, so the system advises waiting and watching.'}
+            {LONG_WINDOW} day band: {fmt3(rec.lower)} to {fmt3(rec.upper)}
+          </div>
+          <div className="means">
+            <b>What this means:</b> {rec.means}
           </div>
         </div>
         <div className="card">

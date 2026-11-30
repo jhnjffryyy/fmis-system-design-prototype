@@ -230,6 +230,30 @@ export function CrossIcon() {
   )
 }
 
+/** Arrow up, arrow down, or a dash, for the direction a signal points to. */
+export function SignalIcon({ signal }: { signal: 'up' | 'down' | 'none' }) {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      {signal === 'up' && <path d="M12 19 V5 M6 11 L12 5 L18 11" />}
+      {signal === 'down' && <path d="M12 5 V19 M6 13 L12 19 L18 13" />}
+      {signal === 'none' && <path d="M6 12 H18" />}
+    </svg>
+  )
+}
+
+/** One rule condition: a direction chip and the sentence behind it. */
+export function SignalCheck({ c }: { c: { signal: 'up' | 'down' | 'none'; label: string; text: string } }) {
+  return (
+    <div className="check">
+      <span className={`sig ${c.signal}`}>
+        <SignalIcon signal={c.signal} /> {c.label}
+      </span>
+      <span>{c.text}</span>
+    </div>
+  )
+}
+
 /** Shared empty state for screens that need a loaded dataset. */
 export function EmptyState({ navigate }: { navigate: (r: Route) => void }) {
   return (

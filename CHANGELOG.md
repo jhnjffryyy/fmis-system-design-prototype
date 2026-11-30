@@ -67,3 +67,14 @@ All changes are grouped by requirement ID from the finalization spec.
 - `scripts/qa-shots.mjs`: screenshots + hScroll/console/overflow across 7 sizes, `--role`, `--sizes`, `--flows`, `--print` (PDFs + preview), `--keyboard` (focus indicator walk), `--qa-flows` (auth, uploads, decisions, consistency, volume, perf, offline, 24 checks) writing `docs/qa/qa-flows.json`.
 - QA fixtures under `docs/qa/files/` (reversed/shuffled derived from the real file; synthetic hold/wait/sell series, not market data) with generator and README.
 - 42 vitest cases pin reference values, fixture outcomes and a <1000 ms recompute bound.
+
+## Revised recommendation rule, Nov 30, 2026
+
+- Windows changed to a 5 day and a 20 day moving average with a 1 percent band around the 20 day average (`BAND` in `src/config.ts`), following the basis in Section VII.D of the paper.
+- Forecast line now fitted on the last 60 closing prices and projected 20 trading days ahead; the accuracy check hides the last 20 prices. The 95 percent range uses the t value for 58 degrees of freedom.
+- Rules: Sell when the 5 day average is more than 1 percent below the 20 day average and the forecast is lower; Hold when it is more than 1 percent above and the forecast is higher; Wait and watch when it is inside the band or the two signals disagree.
+- Screens show each signal as Points up, Points down, or No signal, with the band limits; the Trend chart shades the band around the 20 day average.
+- Field names are now `avgShort`, `avgLong`, `maShort`, `maLong`, `forecastEnd`, `bandUpper`, `bandLower`.
+- New test files: `test-files/DITO-test-HOLD.csv` up to May 8, 2026, gives Hold; `test-files/DITO-test-SELL.csv` up to Sep 30, 2026, gives Sell. The bundled file up to Oct 21, 2026 gives Wait and watch.
+- Tests pin the paper values: 5 day 0.590, 20 day 0.582, band 0.576 to 0.587, forecast 0.473, MAPE 6.75 percent. 48 tests pass.
+- Paper figures saved in `docs/screenshots/paper/`.

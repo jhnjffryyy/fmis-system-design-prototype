@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { fmtDate, fmtPrice } from '../lib/format'
+import { FORECAST_HORIZON } from '../config'
 
 export interface SeriesPoint {
   /** ms since epoch (UTC) */
@@ -113,10 +114,10 @@ export function LineChart({ series, ariaLabel, forecastFrom, markers, band, summ
     const Y = (v: number) => PAD.t + (1 - (v - v0) / (v1 - v0)) * (H - PAD.t - PAD.b)
     // about one y tick per 50px of plot height
     const ticks = niceTicks(v0, v1, Math.max(2, Math.round((H - PAD.t - PAD.b) / 50)))
-    // about one x label per 90px
+    // about one x label per 120px, so full dates such as Apr 10, 2026 do not overlap
     const base = series[0].points
     const xi: number[] = []
-    const nLab = Math.min(Math.max(2, Math.floor((W - PAD.l - PAD.r) / 90)), base.length)
+    const nLab = Math.min(Math.max(2, Math.floor((W - PAD.l - PAD.r) / 120)), base.length)
     for (let i = 0; i < nLab; i++) xi.push(Math.round((i * (base.length - 1)) / (nLab - 1)))
     const xLabels = [...new Set(xi)].map((i) => base[i])
     return { t0, t1, v0, v1, X, Y, ticks, xLabels, base }
@@ -171,7 +172,7 @@ export function LineChart({ series, ariaLabel, forecastFrom, markers, band, summ
           <g className="fzone">
             <rect x={fzX} y={PAD.t} width={W - PAD.r - fzX} height={H - PAD.t - PAD.b} />
             <text x={Math.min(fzX + 6, W - PAD.r - 62)} y={PAD.t + FS + 2} fontSize={FS}>
-              Next 30 days
+              Next {FORECAST_HORIZON} days
             </text>
           </g>
         )}

@@ -69,9 +69,10 @@ function series(n, priceFn) {
 writeFileSync(join(OUT, 'test-hold.csv'), series(200, (i) => 0.5 + i * 0.02))
 // SELL: steady fall
 writeFileSync(join(OUT, 'test-sell.csv'), series(200, (i) => 4 - i * 0.01))
-// WAIT: long fall, then sharp recent rise -> signals mixed
+// WAIT: long fall, then a short rise in the last 8 days -> the 5 day average
+// moves above the band, but the 60 day line still points down, so the signals disagree
 writeFileSync(
   join(OUT, 'test-wait.csv'),
-  series(200, (i) => (i < 170 ? 4 - i * 0.012 : 1.96 + (i - 170) * 0.1)),
+  series(200, (i) => (i < 192 ? 4 - i * 0.012 : 1.708 + (i - 191) * 0.03)),
 )
 console.log('fixtures written to', OUT)

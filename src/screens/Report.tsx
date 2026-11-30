@@ -1,7 +1,8 @@
 import { useStore, useAnalysis } from '../store'
 import { DRIVERS, OUTSIDE_FACTORS, limitations } from '../data/drivers'
 import { fmtDate, fmtMonth, fmtPrice, fmtPct, fmtPctAbs } from '../lib/format'
-import { Shell, ScreenTitle, Tag, CheckIcon, CrossIcon, EmptyState } from '../components/Shell'
+import { Shell, ScreenTitle, Tag, SignalCheck, EmptyState } from '../components/Shell'
+import { SHORT_WINDOW, LONG_WINDOW, FORECAST_HORIZON } from '../config'
 import { LineChart } from '../components/LineChart'
 import { decisionTag, ChangeValue } from './Dashboard'
 import type { Route } from '../router'
@@ -64,12 +65,12 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
             <ChangeValue v={a.change} />
           </div>
           <div className="tick">
-            <div className="label">30 day average</div>
-            <b>{fmtPrice(a.avg30)}</b>
+            <div className="label">{SHORT_WINDOW} day average</div>
+            <b>{fmtPrice(a.avgShort)}</b>
           </div>
           <div className="tick">
-            <div className="label">90 day average</div>
-            <b>{fmtPrice(a.avg90)}</b>
+            <div className="label">{LONG_WINDOW} day average</div>
+            <b>{fmtPrice(a.avgLong)}</b>
           </div>
         </div>
 
@@ -89,8 +90,8 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
               <Tag kind="greentag" text="Predictive" />
             </div>
             <LineChart
-              ariaLabel={`Closing price, averages, and dashed forecast to ${fmtPrice(a.forecast30)}`}
-              summary={`Closing price from ${fmtDate(a.firstIso)} at ${fmtPrice(a.first)} to ${fmtDate(a.latestIso)} at ${fmtPrice(a.latest)}. High ${fmtPrice(a.high.v)} on ${fmtDate(a.high.iso)}. Low ${fmtPrice(a.low.v)} on ${fmtDate(a.low.iso)}. Forecast day 30 ${fmtPrice(a.forecast30)}.`}
+              ariaLabel={`Closing price, averages, and dashed forecast to ${fmtPrice(a.forecastEnd)}`}
+              summary={`Closing price from ${fmtDate(a.firstIso)} at ${fmtPrice(a.first)} to ${fmtDate(a.latestIso)} at ${fmtPrice(a.latest)}. High ${fmtPrice(a.high.v)} on ${fmtDate(a.high.iso)}. Low ${fmtPrice(a.low.v)} on ${fmtDate(a.low.iso)}. Forecast day ${FORECAST_HORIZON} ${fmtPrice(a.forecastEnd)}.`}
               forecastFrom={a.forecast[0]?.t}
               band={a.forecast.map((f) => ({
                 t: f.t,
@@ -106,22 +107,22 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
                   points: a.rows.map((r) => ({ t: r.t, v: r.price })),
                 },
                 {
-                  name: '30 day average',
-                  className: 'a30',
-                  stroke: 'var(--c-ma30)',
+                  name: `${SHORT_WINDOW} day average`,
+                  className: 'a-short',
+                  stroke: 'var(--c-ma-short)',
                   width: 1.8,
                   points: a.rows
-                    .map((r, i) => ({ t: r.t, v: a.ma30[i] }))
+                    .map((r, i) => ({ t: r.t, v: a.maShort[i] }))
                     .filter((p): p is { t: number; v: number } => p.v != null),
                 },
                 {
-                  name: '90 day average',
-                  className: 'a90',
-                  stroke: 'var(--c-ma90)',
+                  name: `${LONG_WINDOW} day average`,
+                  className: 'a-long',
+                  stroke: 'var(--c-ma-long)',
                   width: 1.8,
                   dash: '2 3',
                   points: a.rows
-                    .map((r, i) => ({ t: r.t, v: a.ma90[i] }))
+                    .map((r, i) => ({ t: r.t, v: a.maLong[i] }))
                     .filter((p): p is { t: number; v: number } => p.v != null),
                 },
                 {
@@ -141,12 +142,12 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
                 Closing price
               </span>
               <span>
-                <i style={{ borderColor: 'var(--c-ma30)' }} />
-                30 day average
+                <i style={{ borderColor: 'var(--c-ma-short)' }} />
+                {SHORT_WINDOW} day average
               </span>
               <span>
-                <i style={{ borderColor: 'var(--c-ma90)', borderTopStyle: 'dotted' }} />
-                90 day average
+                <i style={{ borderColor: 'var(--c-ma-long)', borderTopStyle: 'dotted' }} />
+                {LONG_WINDOW} day average
               </span>
               <span>
                 <i style={{ borderColor: 'var(--c-forecast)', borderTopStyle: 'dashed' }} />
@@ -161,17 +162,13 @@ export function Report({ navigate }: { navigate: (r: Route) => void }) {
               {decisionTag(rec.decision)}
             </div>
             {rec.conditions.map((c) => (
-              <div className="check" key={c.text}>
-                <span className={c.yes ? 'yes' : 'no'}>
-                  {c.yes ? <CheckIcon /> : <CrossIcon />} {c.yes ? 'yes' : 'no'}
-                </span>
-                <span>{c.text}</span>
-              </div>
+              <SignalCheck key={c.text} c={c} />
             ))}
             <div className="means">
-              Forecast day 30: {fmtPrice(a.forecast30)}, {fmtPct(a.forecastPct)} against the
+              Forecast day {FORECAST_HORIZON}: {fmtPrice(a.forecastEnd)}, {fmtPct(a.forecastPct)} against the
               latest price
             </div>
+            <div className="means">{rec.means}</div>
             <div className="means">
               {a.mae != null && a.maxError != null && a.mape != null
                 ? `Accuracy check: average difference ${fmtPrice(a.mae)}, largest difference ${fmtPrice(a.maxError)}, MAPE ${fmtPctAbs(a.mape)}`

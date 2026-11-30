@@ -9,6 +9,8 @@ import badDateCsv from '../../docs/qa/files/bad-date.csv?raw'
 import testHoldCsv from '../../docs/qa/files/test-hold.csv?raw'
 import testWaitCsv from '../../docs/qa/files/test-wait.csv?raw'
 import testSellCsv from '../../docs/qa/files/test-sell.csv?raw'
+import cutHoldCsv from '../../test-files/DITO-test-HOLD.csv?raw'
+import cutSellCsv from '../../test-files/DITO-test-SELL.csv?raw'
 
 const FIXTURES: Record<string, string> = {
   'reversed.csv': reversedCsv,
@@ -57,7 +59,7 @@ describe('QA fixture files', () => {
     expect(recommend(a!).decision).toBe('HOLD')
   })
 
-  it('falling then rising series recommends WAIT AND WATCH', () => {
+  it('long fall then a short rise recommends WAIT AND WATCH', () => {
     const { a } = load('test-wait.csv')
     expect(a).not.toBeNull()
     expect(recommend(a!).decision).toBe('WAIT AND WATCH')
@@ -67,6 +69,20 @@ describe('QA fixture files', () => {
     const { a } = load('test-sell.csv')
     expect(a).not.toBeNull()
     expect(recommend(a!).decision).toBe('SELL')
+  })
+
+  it('real file cut off at May 8, 2026 passes and recommends HOLD', () => {
+    const r = checkFile(cutHoldCsv)
+    expect(r.ok).toBe(true)
+    expect(r.records).toBe(816)
+    expect(recommend(analyze(r.rows)).decision).toBe('HOLD')
+  })
+
+  it('real file cut off at Sep 30, 2026 passes and recommends SELL', () => {
+    const r = checkFile(cutSellCsv)
+    expect(r.ok).toBe(true)
+    expect(r.records).toBe(915)
+    expect(recommend(analyze(r.rows)).decision).toBe('SELL')
   })
 })
 
